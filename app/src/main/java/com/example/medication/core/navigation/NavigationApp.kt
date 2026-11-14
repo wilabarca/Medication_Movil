@@ -1,73 +1,125 @@
 package com.example.medication.core.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.NavHostController
+import androidx.navigation.NavController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.medication.features.auth.presentation.screens.LoginScreen
 import com.example.medication.features.auth.presentation.screens.RegisterScreen
 import com.example.medication.features.auth.presentation.screens.RoleSelectorScreen
 import com.example.medication.features.home.presentation.screens.CaregiverHomeScreen
 import com.example.medication.features.home.presentation.screens.PatientHomeScreen
+import com.example.medication.features.medication.presentation.screens.AddMedicationScreen
+import com.example.medication.features.medication.presentation.screens.MedicationListScreen
+import com.example.medication.features.patientprofiles.presentation.screens.AddPatientScreen
+import com.example.medication.features.patientprofiles.presentation.screens.PatientQrScreen
 import com.example.medication.features.patients.presentation.screens.PatientLinkScreen
 
 @Composable
-fun NavigationApp(navController: NavHostController = rememberNavController()) {
-    NavHost(navController = navController, startDestination = Routes.ROLE_SELECTOR) {
+fun NavigationApp(startDestination: String) {
+    val navController = rememberNavController()
 
+    NavHost(navController = navController, startDestination = startDestination) {
+
+        // ---------- Rol y autenticación ----------
         composable(Routes.ROLE_SELECTOR) {
             RoleSelectorScreen(
                 onCaregiverSelected = { navController.navigate(Routes.LOGIN) },
-                onPatientSelected = { navController.navigate(Routes.PATIENT_LINK) }
+                onPatientSelected = { navController.goToPatientHome() }
             )
         }
 
         composable(Routes.LOGIN) {
             LoginScreen(
-                onLoginSuccess = {
-                    navController.navigate(Routes.CAREGIVER_HOME) {
-                        popUpTo(Routes.ROLE_SELECTOR) { inclusive = false }
-                    }
-                },
-                onForgotPasswordClick = { /* TODO: pantalla de recuperación, aún sin mockup */ },
-                onRegisterClick = { navController.navigate(Routes.REGISTER) }
+                onLoginSuccess = { navController.goToCaregiverHome() },
+                onNavigateToRegister = { navController.navigate(Routes.REGISTER) },
+                onBack = { navController.popBackStack() }
             )
         }
 
         composable(Routes.REGISTER) {
             RegisterScreen(
-                onBackClick = { navController.popBackStack() },
-                onRegisterSuccess = {
-                    navController.navigate(Routes.CAREGIVER_HOME) {
-                        popUpTo(Routes.ROLE_SELECTOR) { inclusive = false }
-                    }
-                },
-                onLoginClick = { navController.popBackStack() }
+                onRegisterSuccess = { navController.goToCaregiverHome() },
+                onNavigateToLogin = { navController.popBackStack() },
+                onBack = { navController.popBackStack() }
             )
         }
 
-        composable(Routes.PATIENT_LINK) {
-            PatientLinkScreen(
-                onBackClick = { navController.popBackStack() },
-                onLinkSuccess = {
-                    navController.navigate(Routes.PATIENT_HOME) {
-                        popUpTo(Routes.ROLE_SELECTOR) { inclusive = false }
-                    }
-                },
-                onRequestCodeClick = { /* TODO: flujo "solicitar código", aún sin definir */ }
-            )
-        }
-
+        // ---------- Cuidador ----------
         composable(Routes.CAREGIVER_HOME) {
             CaregiverHomeScreen(
-                onNavigateToPatients = { /* TODO: lista de pacientes */ },
-                onNavigateToCreatePatient = { /* TODO: crear paciente */ }
+                onLoggedOut = { navController.goToRoleSelector() },
+                onMenuItemClick = { item -> item.route?.let { navController.navigate(it) } },
+                onPatientClick = { patient -> navController.navigate(Routes.patientQr(patient.id)) },
+                onSeeMedications = { navController.navigate(Routes.MEDICATIONS) }
+            )
+        }
+
+        composable(Routes.ADD_PATIENT) {
+            AddPatientScreen(
+                onBack = { navController.popBackStack() },
+                onPatientCreated = { patientId ->
+                    // Al crear, pasa directo al QR; "atrás" regresa al home
+                    navController.navigate(Routes.patientQr(patientId)) {
+                        popUpTo(Routes.ADD_PATIENT) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Routes.PATIENT_QR,
+            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
+        ) {
+            PatientQrScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.MEDICATIONS) {
+            MedicationListScreen(
+                onBack = { navController.popBackStack() },
+                onAddMedication = { navController.navigate(Routes.ADD_MEDICATION) }
+            )
+        }
+
+        composable(Routes.ADD_MEDICATION) {
+            AddMedicationScreen(
+                onBack = { navController.popBackStack() },
+                onSaved = {
+                    // Al guardar vuelve a donde estaba: la lista se actualiza sola
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // ---------- Paciente ----------
+        composable(Routes.PATIENT_LINK) {
+            PatientLinkScreen(
+                onBack = { navController.popBackStack() },
+                onLinked = { navController.goToPatientHome() }
             )
         }
 
         composable(Routes.PATIENT_HOME) {
-            PatientHomeScreen()
+            PatientHomeScreen(
+                onLinkClick = { navController.navigate(Routes.PATIENT_LINK) },
+                onChangeRole = { navController.goToRoleSelector() }
+            )
         }
     }
+}
+
+// Limpia la pila para que "atrás" no regrese a pantallas anteriores
+private fun NavController.goToCaregiverHome() {
+    navigate(Routes.CAREGIVER_HOME) { popUpTo(graph.id) { inclusive = true } }
+}
+
+private fun NavController.goToPatientHome() {
+    navigate(Routes.PATIENT_HOME) { popUpTo(graph.id) { inclusive = true } }
+}
+
+private fun NavController.goToRoleSelector() {
+    navigate(Routes.ROLE_SELECTOR) { popUpTo(graph.id) { inclusive = true } }
 }

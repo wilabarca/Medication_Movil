@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -15,10 +16,9 @@ data class RegisterUiState(
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",
-    val isPasswordVisible: Boolean = false,
-    val isConfirmPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val error: String? = null,
+    val isSuccess: Boolean = false
 )
 
 @HiltViewModel
@@ -29,44 +29,27 @@ class RegisterViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
-    fun onNameChange(value: String) {
-        _uiState.value = _uiState.value.copy(name = value, errorMessage = null)
-    }
+    fun onNameChange(value: String) = _uiState.update { it.copy(name = value, error = null) }
 
-    fun onEmailChange(value: String) {
-        _uiState.value = _uiState.value.copy(email = value, errorMessage = null)
-    }
+    fun onEmailChange(value: String) = _uiState.update { it.copy(email = value, error = null) }
 
-    fun onPasswordChange(value: String) {
-        _uiState.value = _uiState.value.copy(password = value, errorMessage = null)
-    }
+    fun onPasswordChange(value: String) = _uiState.update { it.copy(password = value, error = null) }
 
-    fun onConfirmPasswordChange(value: String) {
-        _uiState.value = _uiState.value.copy(confirmPassword = value, errorMessage = null)
-    }
+    fun onConfirmPasswordChange(value: String) =
+        _uiState.update { it.copy(confirmPassword = value, error = null) }
 
-    fun onTogglePasswordVisibility() {
-        _uiState.value = _uiState.value.copy(isPasswordVisible = !_uiState.value.isPasswordVisible)
-    }
-
-    fun onToggleConfirmPasswordVisibility() {
-        _uiState.value = _uiState.value.copy(isConfirmPasswordVisible = !_uiState.value.isConfirmPasswordVisible)
-    }
-
-    fun register(onSuccess: () -> Unit) {
+    fun onRegisterClick() {
         val state = _uiState.value
+        if (state.isLoading) return
+
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             registerUseCase(state.name, state.email, state.password, state.confirmPassword)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                    onSuccess()
-                }
-                .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = error.message ?: "No se pudo crear la cuenta"
-                    )
+                .onSuccess { _uiState.update { it.copy(isLoading = false, isSuccess = true) } }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(isLoading = false, error = e.message ?: "No se pudo crear la cuenta")
+                    }
                 }
         }
     }

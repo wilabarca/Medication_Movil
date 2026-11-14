@@ -1,6 +1,12 @@
 package com.example.medication.features.patients.domain.repositories
 
+import com.example.medication.features.patients.domain.entities.LinkedPatient
+
 interface PatientLinkRepository {
-    suspend fun linkDevice(code: String): Result<String> // retorna el patientId vinculado
-    fun getLinkedPatientId(): String?
+    /** Canjea el código y guarda el device_token en este teléfono. */
+    suspend fun linkDevice(code: String): Result<LinkedPatient>
+
+    fun getLinkedPatientName(): String?
+
+    fun unlinkDevice()
 }

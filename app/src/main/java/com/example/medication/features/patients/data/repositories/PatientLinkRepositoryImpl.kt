@@ -1,21 +1,28 @@
 package com.example.medication.features.patients.data.repositories
 
-import com.example.medication.features.patients.data.datasources.local.PatientLinkLocalDataSource
+import com.example.medication.core.network.safeApiCall
+import com.example.medication.features.patients.data.datasources.PatientLinkLocalDataSource
+import com.example.medication.features.patients.data.datasources.remote.api.PatientLinkApi
+import com.example.medication.features.patients.data.datasources.remote.mapper.toDomain
+import com.example.medication.features.patients.data.datasources.remote.models.LinkRequest
+import com.example.medication.features.patients.domain.entities.LinkedPatient
 import com.example.medication.features.patients.domain.repositories.PatientLinkRepository
-import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 class PatientLinkRepositoryImpl @Inject constructor(
-    private val localDataSource: PatientLinkLocalDataSource
+    private val api: PatientLinkApi,
+    private val local: PatientLinkLocalDataSource
 ) : PatientLinkRepository {
 
-    // TODO: reemplazar por una llamada real a un PatientsApi (Retrofit) / QR cuando exista el backend.
-    override suspend fun linkDevice(code: String): Result<String> {
-        delay(800)
-        val fakePatientId = "patient_$code"
-        localDataSource.savePatientId(fakePatientId)
-        return Result.success(fakePatientId)
-    }
+    override suspend fun linkDevice(code: String): Result<LinkedPatient> =
+        safeApiCall {
+            val result = api.link(LinkRequest(code, local.getOrCreateDeviceId())).data
+            // Desde aquí el teléfono queda identificado como este paciente
+            local.saveLink(result.deviceToken, result.patientId, result.patientName)
+            result.toDomain()
+        }
 
-    override fun getLinkedPatientId(): String? = localDataSource.getPatientId()
+    override fun getLinkedPatientName(): String? = local.getPatientName()
+
+    override fun unlinkDevice() = local.clearLink()
 }

@@ -7,15 +7,16 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
-    val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val error: String? = null,
+    val isSuccess: Boolean = false
 )
 
 @HiltViewModel
@@ -26,32 +27,22 @@ class LoginViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
-    fun onEmailChange(value: String) {
-        _uiState.value = _uiState.value.copy(email = value, errorMessage = null)
-    }
+    fun onEmailChange(value: String) = _uiState.update { it.copy(email = value, error = null) }
 
-    fun onPasswordChange(value: String) {
-        _uiState.value = _uiState.value.copy(password = value, errorMessage = null)
-    }
+    fun onPasswordChange(value: String) = _uiState.update { it.copy(password = value, error = null) }
 
-    fun onTogglePasswordVisibility() {
-        _uiState.value = _uiState.value.copy(isPasswordVisible = !_uiState.value.isPasswordVisible)
-    }
-
-    fun login(onSuccess: () -> Unit) {
+    fun onLoginClick() {
         val state = _uiState.value
+        if (state.isLoading) return
+
         viewModelScope.launch {
-            _uiState.value = state.copy(isLoading = true, errorMessage = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             loginUseCase(state.email, state.password)
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                    onSuccess()
-                }
-                .onFailure { error ->
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = error.message ?: "No se pudo iniciar sesión"
-                    )
+                .onSuccess { _uiState.update { it.copy(isLoading = false, isSuccess = true) } }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(isLoading = false, error = e.message ?: "No se pudo iniciar sesión")
+                    }
                 }
         }
     }

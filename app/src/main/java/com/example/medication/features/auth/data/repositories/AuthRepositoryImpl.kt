@@ -1,25 +1,43 @@
 package com.example.medication.features.auth.data.repositories
 
+import com.example.medication.core.network.ApiException
+import com.example.medication.core.network.safeApiCall
 import com.example.medication.features.auth.data.datasources.local.SessionLocalDataSource
+import com.example.medication.features.auth.data.datasources.remote.api.AuthApi
+import com.example.medication.features.auth.data.datasources.remote.mapper.toDomain
+import com.example.medication.features.auth.data.datasources.remote.models.LoginRequest
+import com.example.medication.features.auth.data.datasources.remote.models.RegisterRequest
+import com.example.medication.features.auth.domain.entities.Caregiver
 import com.example.medication.features.auth.domain.repositories.AuthRepository
-import kotlinx.coroutines.delay
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
-    private val sessionLocalDataSource: SessionLocalDataSource
+    private val api: AuthApi,
+    private val session: SessionLocalDataSource
 ) : AuthRepository {
 
-    // TODO: reemplazar por llamadas reales a un AuthApi (Retrofit) cuando exista el backend.
-    // Las firmas de AuthRepository no cambian, así que domain y presentation no se tocan.
-    override suspend fun login(email: String, password: String): Result<Unit> {
-        delay(800)
-        sessionLocalDataSource.saveSession(email)
-        return Result.success(Unit)
-    }
+    override suspend fun register(name: String, email: String, password: String): Result<Unit> =
+        safeApiCall {
+            api.register(RegisterRequest(name.trim(), email.trim(), password))
+            Unit
+        }
 
-    override suspend fun register(name: String, email: String, password: String): Result<Unit> {
-        delay(800)
-        sessionLocalDataSource.saveSession(email)
-        return Result.success(Unit)
-    }
+    override suspend fun login(email: String, password: String): Result<Caregiver> =
+        safeApiCall {
+            val response = api.login(LoginRequest(email.trim(), password))
+            val caregiver = response.user.toDomain()
+            session.saveCaregiverSession(response.token, caregiver)
+            caregiver
+        }
+
+    override suspend fun getCurrentCaregiver(): Result<Caregiver> =
+        safeApiCall { api.me().toDomain() }
+            .onFailure { error ->
+                // Token vencido o inválido: se limpia la sesión local
+                if (error is ApiException && error.code == 401) session.clearCaregiverSession()
+            }
+
+    override fun getCachedCaregiverName(): String? = session.getCaregiverName()
+
+    override fun logout() = session.clearCaregiverSession()
 }

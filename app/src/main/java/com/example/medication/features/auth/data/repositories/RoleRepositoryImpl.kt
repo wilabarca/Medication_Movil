@@ -6,14 +6,8 @@ import com.example.medication.features.auth.domain.repositories.RoleRepository
 import javax.inject.Inject
 
 class RoleRepositoryImpl @Inject constructor(
-    private val localDataSource: RoleLocalDataSource
+    private val local: RoleLocalDataSource
 ) : RoleRepository {
-
-    override fun saveSelectedRole(role: UserRole) {
-        localDataSource.saveRole(role)
-    }
-
-    override fun getSelectedRole(): UserRole? {
-        return localDataSource.getRole()
-    }
+    override fun saveSelectedRole(role: UserRole) = local.saveRole(role)
+    override fun getSelectedRole(): UserRole? = local.getRole()
 }

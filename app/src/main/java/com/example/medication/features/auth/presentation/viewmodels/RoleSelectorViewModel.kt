@@ -8,14 +8,11 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RoleSelectorViewModel @Inject constructor(
-    private val saveSelectedRoleUseCase: SaveSelectedRoleUseCase
+    private val saveSelectedRole: SaveSelectedRoleUseCase
 ) : ViewModel() {
 
-    fun onCaregiverSelected() {
-        saveSelectedRoleUseCase(UserRole.CAREGIVER)
-    }
-
-    fun onPatientSelected() {
-        saveSelectedRoleUseCase(UserRole.PATIENT)
+    fun onRoleSelected(role: UserRole, onDone: () -> Unit) {
+        saveSelectedRole(role)
+        onDone()
     }
 }

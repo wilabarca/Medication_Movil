@@ -14,7 +14,5 @@ abstract class RoleModule {
 
     @Binds
     @Singleton
-    abstract fun bindRoleRepository(
-        impl: RoleRepositoryImpl
-    ): RoleRepository
+    abstract fun bindRoleRepository(impl: RoleRepositoryImpl): RoleRepository
 }

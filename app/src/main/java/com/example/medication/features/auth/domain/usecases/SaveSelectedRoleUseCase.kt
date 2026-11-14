@@ -7,7 +7,5 @@ import javax.inject.Inject
 class SaveSelectedRoleUseCase @Inject constructor(
     private val repository: RoleRepository
 ) {
-    operator fun invoke(role: UserRole) {
-        repository.saveSelectedRole(role)
-    }
+    operator fun invoke(role: UserRole) = repository.saveSelectedRole(role)
 }

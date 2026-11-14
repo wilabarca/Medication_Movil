@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -7,6 +8,16 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
 }
+
+// URL del backend: se lee de local.properties (api.baseUrl) para no tocar este archivo
+// cuando cambie tu IP.
+//   Emulador:         http://10.0.2.2:3000/
+//   Teléfono físico:  http://IP-DE-TU-PC:3000/   (misma red Wi-Fi)
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+val apiBaseUrl: String = localProperties.getProperty("api.baseUrl", "http://10.0.2.2:3000/")
 
 android {
     namespace = "com.example.medication"
@@ -22,9 +33,18 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Lo lee NetWorkModulo (BuildConfig.BASE_URL). Debe terminar en "/"
+        buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
+
+        // HTTP sin cifrar solo en debug (el backend local no tiene HTTPS)
+        manifestPlaceholders["usesCleartext"] = "false"
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["usesCleartext"] = "true"
+        }
         release {
             optimization {
                 enable = false
@@ -37,6 +57,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -58,9 +79,30 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.navigation.compose)
 
+    // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
+
+    // Corrutinas (ViewModels, escáner y generador de QR las usan directamente)
+    implementation(libs.kotlinx.coroutines.android)
+
+    // Red
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging)
+
+    // Base de datos local (Room): copia de los medicamentos y sus fotos en el teléfono del paciente
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
+    // Cámara: corregir la orientación de la foto (EXIF)
+    implementation(libs.androidx.exifinterface)
+
+    // QR
+    implementation(libs.play.services.code.scanner) // escanear (pantalla de cámara de Google, sin permiso CAMERA)
+    implementation(libs.zxing.core)                 // generar el QR del cuidador
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

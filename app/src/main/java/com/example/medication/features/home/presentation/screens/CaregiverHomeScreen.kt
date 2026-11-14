@@ -1,109 +1,176 @@
 package com.example.medication.features.home.presentation.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.medication.core.theme.CardBorder
+import com.example.medication.core.theme.InkDark
+import com.example.medication.core.theme.InkMuted
+import com.example.medication.core.theme.Navy
+import com.example.medication.core.theme.SuccessBg
+import com.example.medication.core.theme.SuccessText
+import com.example.medication.core.ui.EmptyStateCard
+import com.example.medication.core.ui.ErrorMessage
+import com.example.medication.core.ui.MedicationLogoBadge
+import com.example.medication.core.ui.PrimaryButton
+import com.example.medication.core.ui.ScreenContainer
+import com.example.medication.core.ui.SecondaryButton
+import com.example.medication.core.ui.SectionHeader
+import com.example.medication.features.home.domain.entitie.CaregiverMenuItem
 import com.example.medication.features.home.presentation.viewmodels.CaregiverHomeViewModel
-
-private val BgTop         = Color(0xFFF1F7F6)
-private val BgBottom      = Color(0xFFE9F3FB)
-private val TextPrimary   = Color(0xFF0F2A2E)
-private val TextSecondary = Color(0xFF64748B)
-private val CardBorder    = Color(0xFFE4EAEE)
-private val IconBgGreen   = Color(0xFFDCFCE7)
-private val IconTintGreen = Color(0xFF15803D)
-private val IconBgNeutral = Color(0xFFE7ECF0)
+import com.example.medication.features.patientprofiles.domain.entities.Patient
+import com.example.medication.features.patientprofiles.presentation.components.PatientCard
 
 @Composable
 fun CaregiverHomeScreen(
-    viewModel: CaregiverHomeViewModel = hiltViewModel(),
-    onNavigateToPatients: () -> Unit,
-    onNavigateToCreatePatient: () -> Unit
+    onLoggedOut: () -> Unit,
+    onMenuItemClick: (CaregiverMenuItem) -> Unit,
+    onPatientClick: (Patient) -> Unit,
+    onSeeMedications: () -> Unit,
+    viewModel: CaregiverHomeViewModel = hiltViewModel()
 ) {
-    val uiState = viewModel.uiState
+    val state by viewModel.uiState.collectAsState()
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp)
-                .padding(top = 48.dp)
+    // Se ejecuta cada vez que el home vuelve a mostrarse
+    LaunchedEffect(Unit) { viewModel.refreshPatients() }
+
+    LaunchedEffect(state.shouldLeave) {
+        if (state.shouldLeave) onLoggedOut()
+    }
+
+    val firstName = state.caregiverName.trim().substringBefore(" ")
+
+    ScreenContainer {
+        // Encabezado: logo + campana
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Hola 👋", fontSize = 15.sp, color = TextSecondary)
-            Text("¿Qué quieres hacer?", fontWeight = FontWeight.Bold, fontSize = 24.sp, color = TextPrimary)
-
-            Spacer(Modifier.height(28.dp))
-
-            uiState.options.forEach { option ->
-                val isPatients = option.id == "patients"
-                val icon = if (isPatients) Icons.Rounded.Groups else Icons.Rounded.PersonAdd
-                val onClick = if (isPatients) onNavigateToPatients else onNavigateToCreatePatient
-
-                Surface(
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, CardBorder),
-                    shadowElevation = 1.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.size(48.dp).background(IconBgGreen, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, contentDescription = null, tint = IconTintGreen)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(option.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = TextPrimary)
-                            Spacer(Modifier.height(2.dp))
-                            Text(option.description, fontSize = 12.sp, color = TextSecondary)
-                        }
-                        Box(
-                            modifier = Modifier.size(28.dp).background(IconBgNeutral, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(16.dp))
-                        }
-                    }
+            MedicationLogoBadge()
+            Surface(
+                modifier = Modifier.size(44.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, CardBorder)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Notifications, contentDescription = "Notificaciones", tint = Navy)
                 }
-                Spacer(Modifier.height(14.dp))
             }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Saludo + etiqueta de rol
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (firstName.isNotEmpty()) "Hola, $firstName" else "Hola",
+                color = InkDark,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Surface(shape = RoundedCornerShape(50), color = SuccessBg) {
+                Text(
+                    text = "Cuidador",
+                    color = SuccessText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text("Gestiona tus pacientes y medicamentos.", color = InkMuted, fontSize = 15.sp)
+
+        // ---------- Mis pacientes ----------
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Mis pacientes")
+        Spacer(Modifier.height(12.dp))
+        when {
+            state.patients.isNotEmpty() -> {
+                state.patients.forEachIndexed { index, patient ->
+                    PatientCard(
+                        patient = patient,
+                        highlighted = index == 0, // variante azul oscuro del diseño
+                        onClick = { onPatientClick(patient) }
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            state.isLoadingPatients -> {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Navy)
+                }
+            }
+            state.patientsError != null -> ErrorMessage(state.patientsError)
+            else -> EmptyStateCard("Aún no tienes pacientes. Agrega uno para vincular su teléfono con un código QR.")
+        }
+
+        // ---------- Próximos medicamentos ----------
+        Spacer(Modifier.height(14.dp))
+        SectionHeader("Próximos medicamentos", actionText = "Ver todos", onAction = onSeeMedications)
+        Spacer(Modifier.height(12.dp))
+        EmptyStateCard("Sin medicamentos programados.")
+
+        // ---------- Acciones rápidas ----------
+        Spacer(Modifier.height(24.dp))
+        SectionHeader("Acciones rápidas")
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.menuItems.forEach { item ->
+                if (item.isPrimary) {
+                    PrimaryButton(
+                        text = item.title,
+                        onClick = { onMenuItemClick(item) },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    SecondaryButton(
+                        text = item.title,
+                        onClick = { onMenuItemClick(item) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        TextButton(
+            onClick = viewModel::onLogout,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text("Cerrar sesión", color = InkMuted, fontSize = 14.sp)
         }
     }
 }
