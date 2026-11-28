@@ -21,6 +21,18 @@ class PatientProfileRepositoryImpl @Inject constructor(
     override suspend fun createPatient(name: String, age: Int?, gender: String?): Result<Patient> =
         safeApiCall { api.createPatient(CreatePatientRequest(name, age, gender)).data.toDomain() }
 
+    override suspend fun updatePatient(id: String, name: String, age: Int?, gender: String?): Result<Unit> =
+        safeApiCall {
+            api.updatePatient(id, CreatePatientRequest(name, age, gender))
+            Unit
+        }
+
+    override suspend fun deletePatient(id: String): Result<Unit> =
+        safeApiCall {
+            api.deletePatient(id)
+            Unit
+        }
+
     override suspend fun generateLinkCode(patientId: String): Result<String> =
         safeApiCall { api.generateLinkCode(patientId).data.code }
 }

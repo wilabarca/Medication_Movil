@@ -112,6 +112,7 @@ fun NavigationApp(startDestination: String) {
                 onEditMedication = { patientId, medicationId ->
                     navController.navigate(Routes.editMedication(patientId, medicationId))
                 },
+                onPatientDeleted = { navController.popBackStack() },
                 onTabSelected = onCaregiverTab
             )
         }
