@@ -23,7 +23,8 @@ class PatientProfileRepositoryImpl @Inject constructor(
 
     override suspend fun updatePatient(id: String, name: String, age: Int?, gender: String?): Result<Unit> =
         safeApiCall {
-            api.updatePatient(id, CreatePatientRequest(name, age, gender))
+            // Gson no envía los null: con "" el backend borra el sexo ("".trim() || null)
+            api.updatePatient(id, CreatePatientRequest(name, age, gender ?: ""))
             Unit
         }
 
