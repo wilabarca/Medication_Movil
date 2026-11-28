@@ -8,6 +8,7 @@ interface MedicationRepository {
     // ---------- Cuidador (backend) ----------
     suspend fun createMedication(medication: NewMedication): Result<Medication>
     suspend fun getPatientMedications(patientId: String): Result<List<Medication>>
+    suspend fun updateMedication(id: String, medication: NewMedication): Result<Unit>
     suspend fun deleteMedication(id: String): Result<Unit>
 
     // ---------- Paciente (copia local en la base de datos SQL del teléfono) ----------

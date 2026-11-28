@@ -30,14 +30,16 @@ import com.example.medication.core.theme.ErrorRed
 import com.example.medication.core.theme.InkDark
 import com.example.medication.core.theme.InkMuted
 import com.example.medication.core.theme.Navy
+import com.example.medication.core.util.formatTime12h
 import com.example.medication.core.ui.AppCard
 import com.example.medication.features.medication.domain.entities.Medication
 
-/** Tarjeta de medicamento: la usa el paciente (solo ver) y el cuidador (con opción de eliminar). */
+/** Tarjeta de medicamento: la usa el paciente (solo ver) y el cuidador (con opción de editar y eliminar). */
 @Composable
 fun MedicationCard(
     medication: Medication,
     modifier: Modifier = Modifier,
+    onEdit: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
     val photo = remember(medication.photo) {
@@ -85,11 +87,11 @@ fun MedicationCard(
                 activeSchedules.forEach { schedule ->
                     Row(modifier = Modifier.padding(vertical = 2.dp)) {
                         Text(
-                            schedule.time,
+                            formatTime12h(schedule.time),
                             color = Navy,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.width(60.dp)
+                            modifier = Modifier.width(96.dp)
                         )
                         Text(formatDays(schedule.daysOfWeek), color = InkMuted, fontSize = 13.sp)
                     }
@@ -104,9 +106,18 @@ fun MedicationCard(
                 fontSize = 12.sp
             )
 
-            if (onDelete != null) {
-                TextButton(onClick = onDelete) {
-                    Text("Eliminar", color = ErrorRed, fontWeight = FontWeight.SemiBold)
+            if (onEdit != null || onDelete != null) {
+                Row {
+                    if (onEdit != null) {
+                        TextButton(onClick = onEdit) {
+                            Text("Editar", color = Navy, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (onDelete != null) {
+                        TextButton(onClick = onDelete) {
+                            Text("Eliminar", color = ErrorRed, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -115,6 +126,7 @@ fun MedicationCard(
 
 private val DAY_NAMES = listOf("Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb")
 
-private fun formatDays(days: List<Int>): String =
+/** Texto de los días: "Todos los días" o "Lun, Mié, Vie". Lo usa también el detalle del paciente. */
+fun formatDays(days: List<Int>): String =
     if (days.size == 7) "Todos los días"
     else days.sorted().joinToString(", ") { DAY_NAMES.getOrElse(it) { "?" } }

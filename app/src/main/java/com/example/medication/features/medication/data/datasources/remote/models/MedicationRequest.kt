@@ -10,7 +10,8 @@ data class MedicationRequest(
     val photo: String?,
     val startDate: String,
     val endDate: String?,
-    val schedules: List<ScheduleRequest>
+    val schedules: List<ScheduleRequest>,
+    val alertBeforeMinutes: Int = 0
 )
 
 data class ScheduleRequest(

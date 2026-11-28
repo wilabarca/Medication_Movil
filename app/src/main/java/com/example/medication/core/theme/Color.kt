@@ -13,3 +13,5 @@ val AvatarBg = Color(0xFFEAF1F8)         // avatares claros, pill activo
 val SuccessText = Color(0xFF157D60)      // etiqueta "Cuidador"
 val SuccessBg = Color(0xFFE8FAF3)        // fondo de la etiqueta
 val ErrorRed = Color(0xFFB3261D)
+
+val Mint = Color(0xFF2FD58A)             // verde de acento (íconos sobre azul oscuro, escudo)

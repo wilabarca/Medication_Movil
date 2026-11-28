@@ -7,6 +7,8 @@ import com.example.medication.features.auth.domain.usecases.GetCurrentCaregiverU
 import com.example.medication.features.auth.domain.usecases.LogoutUseCase
 import com.example.medication.features.home.domain.entitie.CaregiverMenuItem
 import com.example.medication.features.home.domain.usecases.GetCaregiverHomeOptionsUseCase
+import com.example.medication.features.medication.domain.usecases.GetUpcomingDosesUseCase
+import com.example.medication.features.medication.domain.usecases.UpcomingDose
 import com.example.medication.features.patientprofiles.domain.entities.Patient
 import com.example.medication.features.patientprofiles.domain.usecases.GetPatientsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +25,8 @@ data class CaregiverHomeUiState(
     val patients: List<Patient> = emptyList(),
     val isLoadingPatients: Boolean = false,
     val patientsError: String? = null,
+    val upcomingDoses: List<UpcomingDose> = emptyList(),
+    val isLoadingUpcoming: Boolean = false,
     val sessionExpired: Boolean = false,
     val loggedOut: Boolean = false
 ) {
@@ -34,6 +38,7 @@ class CaregiverHomeViewModel @Inject constructor(
     private val getCurrentCaregiver: GetCurrentCaregiverUseCase,
     private val getHomeOptions: GetCaregiverHomeOptionsUseCase,
     private val getPatients: GetPatientsUseCase,
+    private val getUpcomingDoses: GetUpcomingDosesUseCase,
     private val logoutUseCase: LogoutUseCase
 ) : ViewModel() {
 
@@ -71,7 +76,10 @@ class CaregiverHomeViewModel @Inject constructor(
             _uiState.update { it.copy(isLoadingPatients = true, patientsError = null) }
             getPatients()
                 .onSuccess { list ->
-                    _uiState.update { it.copy(patients = list, isLoadingPatients = false) }
+                    _uiState.update { it.copy(patients = list, isLoadingPatients = false, isLoadingUpcoming = true) }
+                    // Próximos medicamentos de todos los pacientes
+                    val doses = getUpcomingDoses(list)
+                    _uiState.update { it.copy(upcomingDoses = doses, isLoadingUpcoming = false) }
                 }
                 .onFailure { error ->
                     if (error is ApiException && error.code == 401) {

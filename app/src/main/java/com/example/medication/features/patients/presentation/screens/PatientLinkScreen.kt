@@ -1,5 +1,6 @@
 package com.example.medication.features.patients.presentation.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,7 +35,10 @@ fun PatientLinkScreen(
     val context = LocalContext.current
 
     LaunchedEffect(state.isLinked) {
-        if (state.isLinked) onLinked()
+        if (state.isLinked) {
+            Toast.makeText(context, "Teléfono vinculado correctamente con tu cuidador", Toast.LENGTH_LONG).show()
+            onLinked()
+        }
     }
 
     ScreenContainer {

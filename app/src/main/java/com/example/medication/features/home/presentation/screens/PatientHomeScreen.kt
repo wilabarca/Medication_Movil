@@ -2,42 +2,78 @@ package com.example.medication.features.home.presentation.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.medication.core.theme.AvatarBg
 import com.example.medication.core.theme.InkDark
 import com.example.medication.core.theme.InkMuted
+import com.example.medication.core.theme.Mint
 import com.example.medication.core.theme.Navy
+import com.example.medication.core.theme.SuccessBg
+import com.example.medication.core.theme.SuccessText
 import com.example.medication.core.ui.AppCard
 import com.example.medication.core.ui.EmptyStateCard
 import com.example.medication.core.ui.ErrorMessage
 import com.example.medication.core.ui.MedicationLogoBadge
+import com.example.medication.core.ui.PatientScaffold
+import com.example.medication.core.ui.PatientTab
 import com.example.medication.core.ui.PrimaryButton
+import com.example.medication.core.ui.RoleBadge
 import com.example.medication.core.ui.ScreenContainer
-import com.example.medication.core.ui.SectionHeader
+import com.example.medication.core.util.formatTime12h
 import com.example.medication.features.home.presentation.viewmodels.PatientHomeViewModel
-import com.example.medication.features.medication.presentation.components.MedicationCard
+import com.example.medication.features.medication.domain.entities.Medication
+import com.example.medication.features.medication.domain.usecases.UpcomingDose
+import com.example.medication.features.medication.domain.usecases.upcomingDosesOf
+import com.example.medication.features.medication.presentation.components.formatDays
+import com.example.medication.features.medication.presentation.components.scheduleSummary
 
 @Composable
 fun PatientHomeScreen(
@@ -47,6 +83,8 @@ fun PatientHomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    var tabName by rememberSaveable { mutableStateOf(PatientTab.HOME.name) }
+    val tab = PatientTab.valueOf(tabName)
 
     // Android 13+: sin este permiso la alarma suena pero no se ve la notificación
     val notificationPermission = rememberLauncherForActivityResult(
@@ -57,19 +95,18 @@ fun PatientHomeScreen(
 
     LaunchedEffect(state.isLinked) {
         val needsPermission = Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
         if (state.isLinked && needsPermission) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
-    ScreenContainer {
-        MedicationLogoBadge()
-        Spacer(Modifier.height(24.dp))
-
-        if (!state.isLinked) {
-            // ---------- Sin vincular: botón que abre el escáner ----------
+    // ---------- Sin vincular: botón que abre el escáner ----------
+    if (!state.isLinked) {
+        ScreenContainer {
+            MedicationLogoBadge(height = 52.dp)
+            Spacer(Modifier.height(24.dp))
             Text("Hola", color = InkDark, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text("Vincula tu teléfono para ver tus medicamentos.", color = InkMuted, fontSize = 15.sp)
@@ -95,33 +132,71 @@ fun PatientHomeScreen(
             TextButton(onClick = onChangeRole, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text("Soy cuidador", color = InkMuted, fontSize = 14.sp)
             }
-            return@ScreenContainer
         }
+        return
+    }
 
-        // ---------- Vinculado: sus medicamentos y alarmas ----------
-        Text(
-            text = if (state.patientName.isNotEmpty()) "Hola, ${state.patientName}" else "Hola",
-            color = InkDark,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
+    // ---------- Vinculado ----------
+    // Próxima toma calculada con la copia local (funciona sin internet)
+    val nextDose = remember(state.medications) { upcomingDosesOf(state.medications).firstOrNull() }
+
+    PatientScaffold(selected = tab, onTabSelected = { tabName = it.name }) {
+        MedicationLogoBadge(height = 52.dp)
+        Spacer(Modifier.height(20.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (state.patientName.isNotEmpty()) "Hola, ${state.patientName.substringBefore(" ")}" else "Hola",
+                color = InkDark,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            RoleBadge("Paciente")
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = if (state.alarmCount > 0) "Tienes ${state.alarmCount} alarmas programadas en este teléfono."
-            else "Tu teléfono está vinculado con tu cuidador.",
+            else "Estos son tus medicamentos.",
             color = InkMuted,
             fontSize = 15.sp
         )
 
+        // Tarjeta azul del próximo medicamento (solo en Inicio)
+        if (tab == PatientTab.HOME) {
+            Spacer(Modifier.height(20.dp))
+            NextDoseCard(nextDose)
+        }
+
+        // ---------- Mis medicamentos ----------
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Mis medicamentos")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Mis medicamentos", color = InkDark, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            val count = state.medications.size
+            if (count > 0) {
+                Text(
+                    text = if (count == 1) "1 medicamento" else "$count medicamentos",
+                    color = Navy,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         when {
             state.medications.isNotEmpty() -> {
                 state.medications.forEach { medication ->
-                    MedicationCard(medication)
-                    Spacer(Modifier.height(10.dp))
+                    PatientMedicationCard(medication)
+                    Spacer(Modifier.height(12.dp))
                 }
                 if (state.isLoading) {
                     Text("Actualizando…", color = InkMuted, fontSize = 13.sp)
@@ -143,12 +218,166 @@ fun PatientHomeScreen(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        TextButton(
-            onClick = viewModel::onUnlink,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+        if (tab == PatientTab.HOME) {
+            Spacer(Modifier.height(12.dp))
+            CaregiverInfoCard()
+
+            Spacer(Modifier.height(12.dp))
+            TextButton(
+                onClick = viewModel::onUnlink,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Desvincular este teléfono", color = InkMuted, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+/** Tarjeta azul oscuro: próximo medicamento, hora en 12 h y día. */
+@Composable
+private fun NextDoseCard(dose: UpcomingDose?) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = Navy
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Próximo medicamento", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Outlined.Alarm, contentDescription = null, tint = Mint, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+
+            if (dose == null) {
+                Text("Sin próximas tomas", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Cuando tu cuidador programe medicamentos, aparecerán aquí.",
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 14.sp
+                )
+                return@Column
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(dose.medicationName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(2.dp))
+                    Text(dose.dosage, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(formatTime12h(dose.time), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Surface(shape = RoundedCornerShape(50), color = SuccessBg) {
+                        Text(
+                            dose.dayLabel,
+                            color = SuccessText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.2f))
+            Spacer(Modifier.height(12.dp))
+            Text(formatDays(dose.daysOfWeek), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            if (!dose.instructions.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(dose.instructions, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+/** Tarjeta de medicamento del paciente: ícono (o foto), dosis, horarios con reloj e indicaciones. */
+@Composable
+private fun PatientMedicationCard(medication: Medication) {
+    val photo = remember(medication.photo) {
+        medication.photo?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
+    val summary = scheduleSummary(medication)
+
+    AppCard {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Text("Desvincular este teléfono", color = InkMuted, fontSize = 14.sp)
+            if (photo != null) {
+                Image(
+                    bitmap = photo,
+                    contentDescription = "Foto de ${medication.name}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
+                )
+            } else {
+                Box(
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(AvatarBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.Medication, contentDescription = null, tint = Navy, modifier = Modifier.size(28.dp))
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(medication.name, color = InkDark, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(medication.dosage, color = InkMuted, fontSize = 14.sp)
+                if (summary.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            Icons.Outlined.AccessTime,
+                            contentDescription = null,
+                            tint = Navy,
+                            modifier = Modifier.padding(top = 2.dp).size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(summary, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                if (!medication.instructions.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(medication.instructions, color = InkMuted, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+/** Franja verde: el cuidador gestiona los medicamentos. */
+@Composable
+private fun CaregiverInfoCard() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = SuccessBg,
+        border = BorderStroke(1.dp, SuccessText.copy(alpha = 0.2f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = SuccessText, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("Tu cuidador", color = SuccessText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Él gestiona tus medicamentos y horarios.",
+                    color = InkMuted,
+                    fontSize = 13.sp
+                )
+            }
         }
     }
 }

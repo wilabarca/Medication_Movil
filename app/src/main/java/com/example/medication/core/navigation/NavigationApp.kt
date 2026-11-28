@@ -1,26 +1,42 @@
 package com.example.medication.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.medication.core.ui.CaregiverTab
 import com.example.medication.features.auth.presentation.screens.LoginScreen
 import com.example.medication.features.auth.presentation.screens.RegisterScreen
 import com.example.medication.features.auth.presentation.screens.RoleSelectorScreen
 import com.example.medication.features.home.presentation.screens.CaregiverHomeScreen
 import com.example.medication.features.home.presentation.screens.PatientHomeScreen
+import com.example.medication.features.home.presentation.viewmodels.CaregiverSessionViewModel
 import com.example.medication.features.medication.presentation.screens.AddMedicationScreen
 import com.example.medication.features.medication.presentation.screens.MedicationListScreen
 import com.example.medication.features.patientprofiles.presentation.screens.AddPatientScreen
+import com.example.medication.features.patientprofiles.presentation.screens.PatientDetailScreen
 import com.example.medication.features.patientprofiles.presentation.screens.PatientQrScreen
+import com.example.medication.features.patientprofiles.presentation.screens.PatientsListScreen
 import com.example.medication.features.patients.presentation.screens.PatientLinkScreen
 
 @Composable
 fun NavigationApp(startDestination: String) {
     val navController = rememberNavController()
+    val sessionViewModel: CaregiverSessionViewModel = hiltViewModel()
+
+    // Barra inferior del cuidador: "Salir" (ya confirmado en el diálogo) cierra sesión y va al login
+    val onCaregiverTab: (CaregiverTab) -> Unit = { tab ->
+        if (tab == CaregiverTab.LOGOUT) {
+            sessionViewModel.onLogout()
+            navController.goToLogin()
+        } else {
+            navController.openCaregiverTab(tab)
+        }
+    }
 
     NavHost(navController = navController, startDestination = startDestination) {
 
@@ -36,7 +52,11 @@ fun NavigationApp(startDestination: String) {
             LoginScreen(
                 onLoginSuccess = { navController.goToCaregiverHome() },
                 onNavigateToRegister = { navController.navigate(Routes.REGISTER) },
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    // Tras cerrar sesión no hay pantalla anterior: se vuelve a elegir el rol
+                    if (navController.previousBackStackEntry != null) navController.popBackStack()
+                    else navController.goToRoleSelector()
+                }
             )
         }
 
@@ -53,8 +73,19 @@ fun NavigationApp(startDestination: String) {
             CaregiverHomeScreen(
                 onLoggedOut = { navController.goToRoleSelector() },
                 onMenuItemClick = { item -> item.route?.let { navController.navigate(it) } },
-                onPatientClick = { patient -> navController.navigate(Routes.patientQr(patient.id)) },
-                onSeeMedications = { navController.navigate(Routes.MEDICATIONS) }
+                // Al tocar la card del paciente se abre su detalle con sus medicamentos
+                onPatientClick = { patient -> navController.navigate(Routes.patientDetail(patient.id)) },
+                onSeeMedications = { navController.navigate(Routes.MEDICATIONS) },
+                onTabSelected = onCaregiverTab
+            )
+        }
+
+        // Pestaña "Pacientes": todos los pacientes del cuidador
+        composable(Routes.PATIENTS) {
+            PatientsListScreen(
+                onPatientClick = { patient -> navController.navigate(Routes.patientDetail(patient.id)) },
+                onAddPatient = { navController.navigate(Routes.ADD_PATIENT) },
+                onTabSelected = onCaregiverTab
             )
         }
 
@@ -71,6 +102,21 @@ fun NavigationApp(startDestination: String) {
         }
 
         composable(
+            route = Routes.PATIENT_DETAIL,
+            arguments = listOf(navArgument("patientId") { type = NavType.StringType })
+        ) {
+            PatientDetailScreen(
+                onBack = { navController.popBackStack() },
+                onViewQr = { patientId -> navController.navigate(Routes.patientQr(patientId)) },
+                onAddMedication = { patientId -> navController.navigate(Routes.addMedication(patientId)) },
+                onEditMedication = { patientId, medicationId ->
+                    navController.navigate(Routes.editMedication(patientId, medicationId))
+                },
+                onTabSelected = onCaregiverTab
+            )
+        }
+
+        composable(
             route = Routes.PATIENT_QR,
             arguments = listOf(navArgument("patientId") { type = NavType.StringType })
         ) {
@@ -80,15 +126,34 @@ fun NavigationApp(startDestination: String) {
         composable(Routes.MEDICATIONS) {
             MedicationListScreen(
                 onBack = { navController.popBackStack() },
-                onAddMedication = { navController.navigate(Routes.ADD_MEDICATION) }
+                onAddMedication = { navController.navigate(Routes.ADD_MEDICATION) },
+                onEditMedication = { medication ->
+                    navController.navigate(Routes.editMedication(medication.patientId, medication.id))
+                },
+                onTabSelected = onCaregiverTab
             )
         }
 
-        composable(Routes.ADD_MEDICATION) {
+        // Agregar (sin argumentos) o editar (patientId + medicationId)
+        composable(
+            route = Routes.ADD_MEDICATION_ROUTE,
+            arguments = listOf(
+                navArgument("patientId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument("medicationId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) {
             AddMedicationScreen(
                 onBack = { navController.popBackStack() },
                 onSaved = {
-                    // Al guardar vuelve a donde estaba: la lista se actualiza sola
+                    // Al guardar vuelve a donde estaba: la pantalla anterior se actualiza sola
                     navController.popBackStack()
                 }
             )
@@ -111,9 +176,28 @@ fun NavigationApp(startDestination: String) {
     }
 }
 
+// Barra inferior del cuidador. Cada pestaña se abre encima del Inicio, así "atrás" siempre regresa a él.
+private fun NavController.openCaregiverTab(tab: CaregiverTab) {
+    val route = when (tab) {
+        CaregiverTab.HOME -> Routes.CAREGIVER_HOME
+        CaregiverTab.PATIENTS -> Routes.PATIENTS
+        CaregiverTab.MEDICATIONS -> Routes.MEDICATIONS
+        CaregiverTab.LOGOUT -> return // lo maneja NavigationApp
+    }
+    navigate(route) {
+        popUpTo(Routes.CAREGIVER_HOME) { inclusive = false }
+        launchSingleTop = true
+    }
+}
+
 // Limpia la pila para que "atrás" no regrese a pantallas anteriores
 private fun NavController.goToCaregiverHome() {
     navigate(Routes.CAREGIVER_HOME) { popUpTo(graph.id) { inclusive = true } }
+}
+
+// Después de cerrar sesión: pantalla de inicio de sesión con la pila limpia
+private fun NavController.goToLogin() {
+    navigate(Routes.LOGIN) { popUpTo(graph.id) { inclusive = true } }
 }
 
 private fun NavController.goToPatientHome() {

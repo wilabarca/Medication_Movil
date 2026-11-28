@@ -10,14 +10,15 @@ plugins {
 }
 
 // URL del backend: se lee de local.properties (api.baseUrl) para no tocar este archivo
-// cuando cambie tu IP.
-//   Emulador:         http://10.0.2.2:3000/
-//   Teléfono físico:  http://IP-DE-TU-PC:3000/   (misma red Wi-Fi)
+// cuando cambie la URL. Si no existe, usa la API desplegada en EC2.
+//   API desplegada:   http://52.70.162.122/
+//   Emulador + local: http://10.0.2.2:3000/
+//   Teléfono + local: http://IP-DE-TU-PC:3000/   (misma red Wi-Fi)
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val apiBaseUrl: String = localProperties.getProperty("api.baseUrl", "http://10.0.2.2:3000/")
+val apiBaseUrl: String = localProperties.getProperty("api.baseUrl", "http://52.70.162.122/")
 
 android {
     namespace = "com.example.medication"
@@ -37,14 +38,13 @@ android {
         // Lo lee NetWorkModulo (BuildConfig.BASE_URL). Debe terminar en "/"
         buildConfigField("String", "BASE_URL", "\"$apiBaseUrl\"")
 
-        // HTTP sin cifrar solo en debug (el backend local no tiene HTTPS)
-        manifestPlaceholders["usesCleartext"] = "false"
+        // El tráfico HTTP sin cifrar solo se permite si la URL es http://.
+        // Al pasar la API a https:// se desactiva solo, sin tocar el manifest.
+        manifestPlaceholders["usesCleartext"] =
+            if (apiBaseUrl.startsWith("http://")) "true" else "false"
     }
 
     buildTypes {
-        debug {
-            manifestPlaceholders["usesCleartext"] = "true"
-        }
         release {
             optimization {
                 enable = false
@@ -84,6 +84,11 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
 
+    // WorkManager: sincronización de medicamentos en segundo plano (+ Hilt para los Workers)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
+
     // Corrutinas (ViewModels, escáner y generador de QR las usan directamente)
     implementation(libs.kotlinx.coroutines.android)
 
@@ -92,7 +97,7 @@ dependencies {
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp.logging)
 
-    // Base de datos local (Room): copia de los medicamentos y sus fotos en el teléfono del paciente
+    // Base de  local (Room): copia de los medicamentos y sus fotos en el teléfono del paciente
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

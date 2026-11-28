@@ -17,7 +17,8 @@ fun NewMedication.toRequest() = MedicationRequest(
     photo = photo?.let { Base64.encodeToString(it, Base64.NO_WRAP) },
     startDate = startDate,
     endDate = endDate,
-    schedules = schedules.map { ScheduleRequest(time = it.time, daysOfWeek = it.daysOfWeek, enabled = true) }
+    schedules = schedules.map { ScheduleRequest(time = it.time, daysOfWeek = it.daysOfWeek, enabled = true) },
+    alertBeforeMinutes = alertBeforeMinutes
 )
 
 fun MedicationDto.toDomain() = Medication(
@@ -37,5 +38,6 @@ fun MedicationDto.toDomain() = Medication(
             daysOfWeek = it.daysOfWeek.orEmpty(),
             enabled = it.enabled
         )
-    }
+    },
+    alertBeforeMinutes = alertBeforeMinutes ?: 0
 )

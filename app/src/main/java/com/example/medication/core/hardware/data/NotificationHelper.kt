@@ -28,6 +28,48 @@ class NotificationHelper @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
 
+    /** Aviso normal (sin alarma): el cuidador agregó o cambió un medicamento. */
+    @SuppressLint("MissingPermission") // el permiso se comprueba en canNotify()
+    fun showMedicationUpdate(notificationId: Int, title: String, text: String) {
+        if (!canNotify()) return
+        ensureUpdatesChannel()
+
+        val openApp = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notification = NotificationCompat.Builder(context, UPDATES_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(openApp)
+            .build()
+        NotificationManagerCompat.from(context).notify(notificationId, notification)
+    }
+
+    private fun canNotify() = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
+    private fun ensureUpdatesChannel() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.getNotificationChannel(UPDATES_CHANNEL_ID) != null) return
+        manager.createNotificationChannel(
+            NotificationChannel(
+                UPDATES_CHANNEL_ID,
+                "Cambios de tu cuidador",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Avisa cuando tu cuidador agrega o modifica un medicamento" }
+        )
+    }
+
     @SuppressLint("MissingPermission") // el permiso se comprueba justo abajo
     fun showMedicationReminder(
         notificationId: Int,
@@ -37,8 +79,8 @@ class NotificationHelper @Inject constructor(
         photo: ByteArray?
     ) {
         val notificationsAllowed = Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
         if (!notificationsAllowed) return
 
         ensureChannel()
@@ -99,6 +141,7 @@ class NotificationHelper @Inject constructor(
 
     private companion object {
         const val CHANNEL_ID = "medication_alarms"
+        const val UPDATES_CHANNEL_ID = "medication_updates"
         val VIBRATION = longArrayOf(0, 500, 250, 500)
     }
 }

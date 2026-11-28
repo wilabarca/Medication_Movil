@@ -26,6 +26,12 @@ class MedicationRepositoryImpl @Inject constructor(
     override suspend fun getPatientMedications(patientId: String): Result<List<Medication>> =
         safeApiCall { api.getPatientMedications(patientId).data.map { it.toDomain() } }
 
+    override suspend fun updateMedication(id: String, medication: NewMedication): Result<Unit> =
+        safeApiCall {
+            api.updateMedication(id, medication.toRequest())
+            Unit
+        }
+
     override suspend fun deleteMedication(id: String): Result<Unit> =
         safeApiCall {
             api.deleteMedication(id)

@@ -8,6 +8,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface MedicationApi {
@@ -17,6 +18,12 @@ interface MedicationApi {
 
     @GET("api/patients/{patientId}/medications")
     suspend fun getPatientMedications(@Path("patientId") patientId: String): DataResponse<List<MedicationDto>>
+
+    @PUT("api/medications/{id}")
+    suspend fun updateMedication(
+        @Path("id") id: String,
+        @Body body: MedicationRequest
+    ): MessageResponse
 
     @DELETE("api/medications/{id}")
     suspend fun deleteMedication(@Path("id") id: String): MessageResponse

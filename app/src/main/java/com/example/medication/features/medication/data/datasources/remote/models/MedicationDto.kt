@@ -10,7 +10,8 @@ data class MedicationDto(
     val photo: String?,
     val startDate: String,
     val endDate: String?,
-    val schedules: List<ScheduleDto>?
+    val schedules: List<ScheduleDto>?,
+    val alertBeforeMinutes: Int? = null
 )
 
 data class ScheduleDto(

@@ -26,11 +26,13 @@ import com.example.medication.core.theme.ErrorRed
 import com.example.medication.core.theme.InkMuted
 import com.example.medication.core.theme.Navy
 import com.example.medication.core.ui.BackButton
+import com.example.medication.core.ui.CaregiverScaffold
+import com.example.medication.core.ui.CaregiverTab
 import com.example.medication.core.ui.EmptyStateCard
 import com.example.medication.core.ui.ErrorMessage
 import com.example.medication.core.ui.PrimaryButton
-import com.example.medication.core.ui.ScreenContainer
 import com.example.medication.core.ui.ScreenTitle
+import com.example.medication.features.medication.domain.entities.Medication
 import com.example.medication.features.medication.presentation.components.ChoiceChip
 import com.example.medication.features.medication.presentation.components.MedicationCard
 import com.example.medication.features.medication.presentation.viewmodels.MedicationListViewModel
@@ -39,6 +41,8 @@ import com.example.medication.features.medication.presentation.viewmodels.Medica
 fun MedicationListScreen(
     onBack: () -> Unit,
     onAddMedication: () -> Unit,
+    onEditMedication: (Medication) -> Unit,
+    onTabSelected: (CaregiverTab) -> Unit,
     viewModel: MedicationListViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -62,7 +66,7 @@ fun MedicationListScreen(
         )
     }
 
-    ScreenContainer {
+    CaregiverScaffold(selected = CaregiverTab.MEDICATIONS, onTabSelected = onTabSelected) {
         BackButton(onBack)
         Spacer(Modifier.height(16.dp))
         ScreenTitle(title = "Medicamentos", subtitle = "Lo que tomará cada paciente.")
@@ -89,6 +93,7 @@ fun MedicationListScreen(
                 state.medications.forEach { medication ->
                     MedicationCard(
                         medication = medication,
+                        onEdit = { onEditMedication(medication) },
                         onDelete = { viewModel.onDeleteRequest(medication) }
                     )
                     Spacer(Modifier.height(10.dp))

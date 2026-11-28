@@ -1,5 +1,6 @@
 package com.example.medication.features.patientprofiles.presentation.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,12 +11,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +43,17 @@ fun PatientQrScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val patient = state.patient
+    val context = LocalContext.current
+
+    // Aviso en el teléfono del cuidador cuando el paciente escanea el QR
+    LaunchedEffect(state.isLinked) {
+        if (state.isLinked) {
+            val name = state.patient?.name
+            val message = if (name.isNullOrBlank()) "Paciente vinculado correctamente"
+            else "$name se vinculó correctamente"
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
 
     ScreenContainer {
         BackButton(onBack)

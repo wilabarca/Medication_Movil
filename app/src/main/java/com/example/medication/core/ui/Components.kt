@@ -1,6 +1,15 @@
 package com.example.medication.core.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import com.example.medication.R
+import com.example.medication.core.theme.Mint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,21 +84,34 @@ fun ScreenContainer(
     )
 }
 
+/**
+ * Logo de la app dentro de una tarjeta blanca. La imagen (logo_medication.jpg) es cuadrada y con
+ * mucho margen blanco, así que se recorta al centro para que el logo llene la tarjeta.
+ * height = alto de la tarjeta (el ancho es proporcional).
+ */
 @Composable
-fun MedicationLogoBadge(modifier: Modifier = Modifier) {
+fun MedicationLogoBadge(modifier: Modifier = Modifier, height: Dp = 56.dp) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, CardBorder)
     ) {
-        Text(
-            text = "Medication",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            color = Navy,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
+        Box(
+            modifier = Modifier
+                .height(height)
+                .aspectRatio(2.8f)
+                .clipToBounds()
+        ) {
+            Image(
+                painter = painterResource(R.drawable.logo_medication),
+                contentDescription = "Medication",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer(scaleX = 1.2f, scaleY = 1.2f)
+            )
+        }
     }
 }
 
@@ -168,7 +190,8 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    trailingIcon: ImageVector? = null
 ) {
     Button(
         onClick = onClick,
@@ -191,6 +214,10 @@ fun PrimaryButton(
                 Spacer(Modifier.width(8.dp))
             }
             Text(text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            if (trailingIcon != null) {
+                Spacer(Modifier.width(8.dp))
+                Icon(trailingIcon, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

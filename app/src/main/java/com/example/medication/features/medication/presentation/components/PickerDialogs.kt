@@ -26,13 +26,13 @@ fun showDatePicker(context: Context, initial: String?, onPicked: (String) -> Uni
     ).show()
 }
 
-/** Selector de hora del sistema (24 h). Devuelve "HH:mm". */
+/** Selector de hora del sistema en formato de 12 h (a. m. / p. m.). Devuelve "HH:mm" en 24 h. */
 fun showTimePicker(context: Context, onPicked: (String) -> Unit) {
     TimePickerDialog(
         context,
         { _, hour, minute -> onPicked(String.format(Locale.US, "%02d:%02d", hour, minute)) },
         8,
         0,
-        true
+        false // false = 12 h con AM/PM; el valor que se devuelve sigue siendo 24 h
     ).show()
 }

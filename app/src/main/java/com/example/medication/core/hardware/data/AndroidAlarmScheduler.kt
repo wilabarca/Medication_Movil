@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.example.medication.MainActivity
 import com.example.medication.core.hardware.domain.AlarmScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -11,8 +12,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Usa AlarmManager.setAlarmClock: es exacta, atraviesa el modo Doze y NO requiere el permiso
- * de alarmas exactas. A cambio, Android muestra el ícono de alarma en la barra de estado.
+ * Usa AlarmManager.setAlarmClock: es exacta y atraviesa el modo Doze.
+ * En Android 12+ exige el permiso de alarmas exactas (USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM,
+ * declarados en el manifest). Android muestra el ícono de alarma en la barra de estado.
  * Cada alarma es de una sola vez; AlarmReceiver programa la siguiente al sonar.
  */
 @Singleton
@@ -27,10 +29,15 @@ class AndroidAlarmScheduler @Inject constructor(
         val showIntent = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        alarmManager.setAlarmClock(
-            AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
-            alarmIntent(scheduleId)
-        )
+        try {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                alarmIntent(scheduleId)
+            )
+        } catch (e: SecurityException) {
+            // Sin permiso de alarmas exactas: no se programa esta alarma, pero la app no se cierra
+            Log.w(TAG, "No se pudo programar la alarma $scheduleId (falta permiso de alarma exacta)", e)
+        }
     }
 
     override fun cancel(scheduleId: Long) {
@@ -50,6 +57,7 @@ class AndroidAlarmScheduler @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "AndroidAlarmScheduler"
         const val ACTION_MEDICATION_ALARM = "com.example.medication.ACTION_MEDICATION_ALARM"
         const val EXTRA_SCHEDULE_ID = "schedule_id"
     }

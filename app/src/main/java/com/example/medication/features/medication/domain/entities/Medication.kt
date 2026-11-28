@@ -11,7 +11,9 @@ data class Medication(
     val photo: ByteArray?,
     val startDate: String,   // "YYYY-MM-DD"
     val endDate: String?,
-    val schedules: List<MedicationSchedule>
+    val schedules: List<MedicationSchedule>,
+    /** Minutos de aviso previo antes de cada toma (0 = sin aviso). */
+    val alertBeforeMinutes: Int = 0
 )
 
 data class MedicationSchedule(
@@ -31,7 +33,8 @@ data class NewMedication(
     val photo: ByteArray?,
     val startDate: String,
     val endDate: String?,
-    val schedules: List<NewSchedule>
+    val schedules: List<NewSchedule>,
+    val alertBeforeMinutes: Int = 0
 )
 
 data class NewSchedule(
