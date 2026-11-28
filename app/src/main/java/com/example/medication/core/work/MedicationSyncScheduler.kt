@@ -5,6 +5,7 @@ import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
@@ -31,5 +32,15 @@ object MedicationSyncScheduler {
             ExistingPeriodicWorkPolicy.KEEP,
             request
         )
+    }
+
+    /** Una sincronización inmediata (la usa el push cuando no alcanzó a sincronizar en el momento). */
+    fun syncNow(context: Context) {
+        val request = OneTimeWorkRequestBuilder<MedicationSyncWorker>()
+            .setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            )
+            .build()
+        WorkManager.getInstance(context).enqueue(request)
     }
 }

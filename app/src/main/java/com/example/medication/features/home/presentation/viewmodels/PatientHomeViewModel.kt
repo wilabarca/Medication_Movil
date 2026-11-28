@@ -8,6 +8,7 @@ import com.example.medication.features.medication.domain.usecases.ClearLocalMedi
 import com.example.medication.features.medication.domain.usecases.ObserveMyMedicationsUseCase
 import com.example.medication.features.medication.domain.usecases.SyncMyMedicationsUseCase
 import com.example.medication.features.patients.domain.usecases.GetLinkedPatientNameUseCase
+import com.example.medication.features.patients.domain.usecases.RegisterPushTokenUseCase
 import com.example.medication.features.patients.domain.usecases.UnlinkDeviceUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,8 @@ class PatientHomeViewModel @Inject constructor(
     observeMyMedications: ObserveMyMedicationsUseCase,
     private val syncMyMedications: SyncMyMedicationsUseCase,
     private val clearLocalMedications: ClearLocalMedicationsUseCase,
-    private val unlinkDevice: UnlinkDeviceUseCase
+    private val unlinkDevice: UnlinkDeviceUseCase,
+    private val registerPushToken: RegisterPushTokenUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(initialState())
@@ -66,7 +68,11 @@ class PatientHomeViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLinked = true, patientName = name, isLoading = true, error = null) }
             syncMyMedications()
-                .onSuccess { _uiState.update { it.copy(isLoading = false) } }
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false) }
+                    // Teléfonos vinculados antes de Firebase: les registra su token (sin avisar si falla)
+                    registerPushToken()
+                }
                 .onFailure { error ->
                     if (error is ApiException && error.code == 401) {
                         // El cuidador eliminó al paciente: se borra todo y se apagan las alarmas

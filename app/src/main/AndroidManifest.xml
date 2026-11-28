@@ -63,6 +63,15 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Recibe los push de Firebase (cambios del cuidador y token nuevo) -->
+        <service
+            android:name=".core.push.MedicationMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- WorkManager lo inicia DemoHiltApp (con Hilt), por eso se quita el arranque automático -->
         <provider
             android:name="androidx.startup.InitializationProvider"

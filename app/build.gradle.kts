@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
+    alias(libs.plugins.google.services) // lee app/google-services.json (Firebase)
 }
 
 // URL del backend: se lee de local.properties (api.baseUrl) para no tocar este archivo
@@ -88,6 +89,10 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)
     ksp(libs.androidx.hilt.compiler)
+
+    // Firebase Cloud Messaging: el cuidador avisa al teléfono del paciente en cuanto cambia algo
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
 
     // Corrutinas (ViewModels, escáner y generador de QR las usan directamente)
     implementation(libs.kotlinx.coroutines.android)

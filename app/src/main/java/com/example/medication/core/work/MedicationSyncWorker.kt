@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.example.medication.core.hardware.data.NotificationHelper
 import com.example.medication.core.network.ApiException
-import com.example.medication.features.medication.domain.usecases.MedicationChange
 import com.example.medication.features.medication.domain.usecases.SyncMedicationChangesUseCase
 import com.example.medication.features.patients.domain.usecases.GetLinkedPatientNameUseCase
 import dagger.assisted.Assisted
@@ -22,7 +20,7 @@ class MedicationSyncWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val getLinkedPatientName: GetLinkedPatientNameUseCase,
     private val syncChanges: SyncMedicationChangesUseCase,
-    private val notifications: NotificationHelper
+    private val notifier: MedicationChangeNotifier
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -31,7 +29,7 @@ class MedicationSyncWorker @AssistedInject constructor(
 
         return syncChanges().fold(
             onSuccess = { changes ->
-                changes.forEach { change -> notify(change) }
+                notifier.notify(changes)
                 Result.success()
             },
             onFailure = { error ->
@@ -42,20 +40,7 @@ class MedicationSyncWorker @AssistedInject constructor(
         )
     }
 
-    private fun notify(change: MedicationChange) {
-        val med = change.medication
-        val detail = "${med.name} · ${med.dosage}"
-        val (title, text) = when (change) {
-            is MedicationChange.Added -> "Nuevo medicamento" to "Tu cuidador agregó $detail"
-            is MedicationChange.Updated -> "Medicamento actualizado" to "Tu cuidador modificó $detail"
-        }
-        // Id distinto de los de las alarmas (esos son ids de horarios)
-        val id = NOTIFICATION_ID_BASE + (med.id.toLongOrNull()?.toInt() ?: med.id.hashCode())
-        notifications.showMedicationUpdate(id, title, text)
-    }
-
     private companion object {
         const val MAX_RETRIES = 3
-        const val NOTIFICATION_ID_BASE = 2_000_000
     }
 }
