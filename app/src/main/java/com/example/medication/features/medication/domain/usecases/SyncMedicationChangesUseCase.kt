@@ -1,6 +1,7 @@
 package com.example.medication.features.medication.domain.usecases
 
 import com.example.medication.core.hardware.domain.AlarmPlanner
+import com.example.medication.core.network.ApiException
 import com.example.medication.features.medication.domain.entities.Medication
 import com.example.medication.features.medication.domain.repositories.MedicationRepository
 import kotlinx.coroutines.flow.first
@@ -29,6 +30,13 @@ class SyncMedicationChangesUseCase @Inject constructor(
         return repository.syncMyMedications().map { after ->
             alarmPlanner.rescheduleAll(previousIds)
             detectChanges(before, after)
+        }.onFailure { error ->
+            // 401 = el cuidador eliminó al paciente: se apagan las alarmas aunque la app esté cerrada.
+            // (El vínculo se termina de borrar la próxima vez que se abra la app.)
+            if (error is ApiException && error.code == 401) {
+                alarmPlanner.cancelAll()
+                repository.clearLocalMedications()
+            }
         }
     }
 }
