@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -24,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,12 +50,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.medication.core.theme.AvatarBg
+import com.example.medication.core.theme.ErrorRed
 import com.example.medication.core.theme.InkDark
 import com.example.medication.core.theme.InkMuted
 import com.example.medication.core.theme.Mint
@@ -60,6 +68,7 @@ import com.example.medication.core.theme.SuccessBg
 import com.example.medication.core.theme.SuccessText
 import com.example.medication.core.ui.AppCard
 import com.example.medication.core.ui.EmptyStateCard
+import com.example.medication.core.ui.LogoutConfirmDialog
 import com.example.medication.core.ui.ErrorMessage
 import com.example.medication.core.ui.MedicationLogoBadge
 import com.example.medication.core.ui.PatientScaffold
@@ -67,7 +76,11 @@ import com.example.medication.core.ui.PatientTab
 import com.example.medication.core.ui.PrimaryButton
 import com.example.medication.core.ui.RoleBadge
 import com.example.medication.core.ui.ScreenContainer
+import com.example.medication.core.util.canPostNotifications
+import com.example.medication.core.util.canScheduleExactAlarms
 import com.example.medication.core.util.formatTime12h
+import com.example.medication.core.util.openExactAlarmSettings
+import com.example.medication.core.util.openNotificationSettings
 import com.example.medication.features.home.presentation.viewmodels.PatientHomeViewModel
 import com.example.medication.features.medication.domain.entities.Medication
 import com.example.medication.features.medication.domain.usecases.UpcomingDose
@@ -91,7 +104,30 @@ fun PatientHomeScreen(
         ActivityResultContracts.RequestPermission()
     ) { /* si lo niega, se vuelve a pedir la próxima vez que abra la app */ }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    // Avisos de permisos: se revisan cada vez que la app vuelve al frente (p. ej. al volver de Ajustes)
+    var notificationsOk by remember { mutableStateOf(true) }
+    var exactAlarmsOk by remember { mutableStateOf(true) }
+    var confirmUnlink by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsOk = canPostNotifications(context)
+                exactAlarmsOk = canScheduleExactAlarms(context)
+                viewModel.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Mensajes de éxito (actualizado, desvinculado…)
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.onMessageShown()
+        }
+    }
 
     LaunchedEffect(state.isLinked) {
         val needsPermission = Build.VERSION.SDK_INT >= 33 &&
@@ -140,9 +176,13 @@ fun PatientHomeScreen(
     // Próxima toma calculada con la copia local (funciona sin internet)
     val nextDose = remember(state.medications) { upcomingDosesOf(state.medications).firstOrNull() }
 
-    PatientScaffold(selected = tab, onTabSelected = { tabName = it.name }) {
-        MedicationLogoBadge(height = 52.dp)
-        Spacer(Modifier.height(20.dp))
+    PatientScaffold(
+        selected = tab,
+        onTabSelected = { tabName = it.name },
+        onLogout = onChangeRole
+    ) {
+        MedicationLogoBadge(height = 44.dp)
+        Spacer(Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -158,17 +198,42 @@ fun PatientHomeScreen(
             )
             RoleBadge("Paciente")
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = if (state.alarmCount > 0) "Tienes ${state.alarmCount} alarmas programadas en este teléfono."
-            else "Estos son tus medicamentos.",
+            text = when {
+                state.alarmCount == 1 -> "Tienes 1 alarma programada en este teléfono."
+                state.alarmCount > 1 -> "Tienes ${state.alarmCount} alarmas programadas en este teléfono."
+                else -> "Estos son tus medicamentos."
+            },
             color = InkMuted,
-            fontSize = 15.sp
+            fontSize = 14.sp
         )
+
+        // ---------- Alertas: si falta un permiso la alarma NO sonará ----------
+        if (!notificationsOk) {
+            Spacer(Modifier.height(16.dp))
+            WarningBanner(
+                title = "Notificaciones desactivadas",
+                text = "Sin notificaciones no verás ni oirás tus recordatorios.",
+                action = "Activar",
+                icon = { Icon(Icons.Outlined.NotificationsOff, null, tint = ErrorRed, modifier = Modifier.size(24.dp)) },
+                onAction = { openNotificationSettings(context) }
+            )
+        }
+        if (!exactAlarmsOk) {
+            Spacer(Modifier.height(12.dp))
+            WarningBanner(
+                title = "Permiso de alarmas desactivado",
+                text = "Activa «Alarmas y recordatorios» para que suene a la hora exacta.",
+                action = "Activar",
+                icon = { Icon(Icons.Outlined.Warning, null, tint = ErrorRed, modifier = Modifier.size(24.dp)) },
+                onAction = { openExactAlarmSettings(context) }
+            )
+        }
 
         // Tarjeta azul del próximo medicamento (solo en Inicio)
         if (tab == PatientTab.HOME) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             NextDoseCard(nextDose)
         }
 
@@ -213,7 +278,7 @@ fun PatientHomeScreen(
         if (state.error != null) {
             Spacer(Modifier.height(8.dp))
             ErrorMessage(state.error)
-            TextButton(onClick = viewModel::refresh) {
+            TextButton(onClick = { viewModel.refresh(manual = true) }) {
                 Text("Reintentar", color = Navy, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -222,12 +287,61 @@ fun PatientHomeScreen(
             Spacer(Modifier.height(12.dp))
             CaregiverInfoCard()
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             TextButton(
-                onClick = viewModel::onUnlink,
+                onClick = { viewModel.refresh(manual = true) },
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                Text("Desvincular este teléfono", color = InkMuted, fontSize = 14.sp)
+                Text("Actualizar medicamentos", color = Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            TextButton(
+                onClick = { confirmUnlink = true },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Desvincular este teléfono", color = ErrorRed, fontSize = 14.sp)
+            }
+        }
+    }
+
+    if (confirmUnlink) {
+        LogoutConfirmDialog(
+            title = "¿Desvincular este teléfono?",
+            message = "Se borrarán tus medicamentos y alarmas de este teléfono. Para volver a recibirlos, " +
+                "tu cuidador tendrá que generar un nuevo código QR.",
+            confirmLabel = "Sí, desvincular",
+            onConfirm = {
+                confirmUnlink = false
+                viewModel.onUnlink()
+            },
+            onDismiss = { confirmUnlink = false }
+        )
+    }
+}
+
+/** Aviso rojo con botón de acción (permisos faltantes). */
+@Composable
+private fun WarningBanner(
+    title: String,
+    text: String,
+    action: String,
+    icon: @Composable () -> Unit,
+    onAction: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = ErrorRed.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.35f))
+    ) {
+        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = ErrorRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(text, color = InkDark, fontSize = 13.sp)
+            }
+            TextButton(onClick = onAction) {
+                Text(action, color = ErrorRed, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -263,29 +377,22 @@ private fun NextDoseCard(dose: UpcomingDose?) {
                 return@Column
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(dose.medicationName, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(dose.dosage, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(formatTime12h(dose.time), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(4.dp))
-                    Surface(shape = RoundedCornerShape(50), color = SuccessBg) {
-                        Text(
-                            dose.dayLabel,
-                            color = SuccessText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
+            Text(dose.medicationName, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(dose.dosage, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AccessTime, contentDescription = null, tint = Mint, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(formatTime12h(dose.time), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(10.dp))
+                Surface(shape = RoundedCornerShape(50), color = SuccessBg) {
+                    Text(
+                        dose.dayLabel,
+                        color = SuccessText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
                 }
             }
 

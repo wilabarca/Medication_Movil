@@ -8,6 +8,9 @@
     <!-- Notificación de la alarma (Android 13+: se pide en pantalla) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Alarmas exactas (Android 12+). Sin este permiso declarado el recordatorio puede no sonar a la hora -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <!-- Reprogramar las alarmas al reiniciar el teléfono -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 

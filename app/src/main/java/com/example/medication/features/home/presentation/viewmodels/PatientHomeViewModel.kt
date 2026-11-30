@@ -25,7 +25,9 @@ data class PatientHomeUiState(
     /** Siempre sale de la base de datos local: se ve aunque no haya internet. */
     val medications: List<Medication> = emptyList(),
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** Mensaje de éxito de una sola vez (la pantalla lo muestra como Toast y lo consume). */
+    val message: String? = null
 ) {
     val alarmCount: Int get() = medications.sumOf { med -> med.schedules.count { it.enabled } }
 }
@@ -58,7 +60,7 @@ class PatientHomeViewModel @Inject constructor(
     }
 
     /** Descarga lo último del cuidador, lo guarda en el teléfono y reprograma las alarmas. */
-    fun refresh() {
+    fun refresh(manual: Boolean = false) {
         val name = getLinkedPatientName()
         if (name == null) {
             _uiState.update { it.copy(isLinked = false, isLoading = false) }
@@ -69,7 +71,9 @@ class PatientHomeViewModel @Inject constructor(
             _uiState.update { it.copy(isLinked = true, patientName = name, isLoading = true, error = null) }
             syncMyMedications()
                 .onSuccess {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update {
+                        it.copy(isLoading = false, message = if (manual) "Medicamentos actualizados" else null)
+                    }
                     // Teléfonos vinculados antes de Firebase: les registra su token (sin avisar si falla)
                     registerPushToken()
                 }
@@ -92,6 +96,14 @@ class PatientHomeViewModel @Inject constructor(
     private suspend fun unlinkAndClear(message: String?) {
         unlinkDevice()
         clearLocalMedications()
-        _uiState.update { PatientHomeUiState(isLinked = false, error = message) }
+        _uiState.update {
+            PatientHomeUiState(
+                isLinked = false,
+                error = message,
+                message = if (message == null) "Teléfono desvinculado correctamente" else null
+            )
+        }
     }
+
+    fun onMessageShown() = _uiState.update { it.copy(message = null) }
 }

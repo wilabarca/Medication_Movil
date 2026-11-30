@@ -34,6 +34,7 @@ class AndroidAlarmScheduler @Inject constructor(
                 AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
                 alarmIntent(scheduleId)
             )
+            Log.d(TAG, "Alarma programada (horario $scheduleId) para ${java.util.Date(triggerAtMillis)}")
         } catch (e: SecurityException) {
             // Sin permiso de alarmas exactas: no se programa esta alarma, pero la app no se cierra
             Log.w(TAG, "No se pudo programar la alarma $scheduleId (falta permiso de alarma exacta)", e)
@@ -57,7 +58,7 @@ class AndroidAlarmScheduler @Inject constructor(
     }
 
     companion object {
-        private const val TAG = "AndroidAlarmScheduler"
+        private const val TAG = "MedAlarm"
         const val ACTION_MEDICATION_ALARM = "com.example.medication.ACTION_MEDICATION_ALARM"
         const val EXTRA_SCHEDULE_ID = "schedule_id"
     }
