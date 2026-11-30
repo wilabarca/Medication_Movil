@@ -48,7 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.medication.core.theme.CardBorder
 import com.example.medication.core.theme.ErrorRed
@@ -95,13 +95,13 @@ fun PatientDetailScreen(
     // Mensajes de éxito (editado / eliminado)
     LaunchedEffect(state.message) {
         state.message?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            AppAlerts.success(it)
             viewModel.onMessageShown()
         }
     }
     // Los errores también salen como aviso breve (además del banner rojo)
     LaunchedEffect(state.error) {
-        state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+        state.error?.let { AppAlerts.error(it) }
     }
     // Al eliminar se regresa a la lista (que se actualiza sola)
     LaunchedEffect(state.deleted) { if (state.deleted) onPatientDeleted() }

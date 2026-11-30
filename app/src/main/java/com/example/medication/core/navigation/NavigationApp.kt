@@ -1,6 +1,9 @@
 package com.example.medication.core.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.example.medication.core.ui.AlertHost
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -38,6 +41,7 @@ fun NavigationApp(startDestination: String) {
         }
     }
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     NavHost(navController = navController, startDestination = startDestination) {
 
         // ---------- Rol y autenticación ----------
@@ -174,6 +178,8 @@ fun NavigationApp(startDestination: String) {
                 onChangeRole = { navController.goToRoleSelector() }
             )
         }
+    }
+    AlertHost()
     }
 }
 

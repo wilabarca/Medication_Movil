@@ -4,7 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.os.Build
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -124,7 +124,7 @@ fun PatientHomeScreen(
     // Mensajes de éxito (actualizado, desvinculado…)
     LaunchedEffect(state.message) {
         state.message?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            AppAlerts.success(it)
             viewModel.onMessageShown()
         }
     }

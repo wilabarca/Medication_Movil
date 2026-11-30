@@ -1,6 +1,6 @@
 package com.example.medication.features.auth.presentation.screens
 
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,10 +57,12 @@ fun LoginScreen(
 
     LaunchedEffect(state.isSuccess) {
         if (state.isSuccess) {
-            Toast.makeText(context, "Sesión iniciada correctamente", Toast.LENGTH_SHORT).show()
+            AppAlerts.success("Sesión iniciada correctamente")
             onLoginSuccess()
         }
     }
+
+    LaunchedEffect(state.error) { state.error?.let { AppAlerts.error(it) } }
 
     ScreenContainer {
         IconButton(onClick = onBack) {

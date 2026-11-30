@@ -1,6 +1,6 @@
 package com.example.medication.features.patientprofiles.presentation.screens
 
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +51,7 @@ fun PatientQrScreen(
             val name = state.patient?.name
             val message = if (name.isNullOrBlank()) "Paciente vinculado correctamente"
             else "$name se vinculó correctamente"
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            AppAlerts.success(message)
         }
     }
 

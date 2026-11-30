@@ -1,7 +1,7 @@
 package com.example.medication.features.medication.presentation.screens
 
 import android.graphics.BitmapFactory
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -91,7 +91,7 @@ fun AddMedicationScreen(
         if (state.isSaved) {
             val message = if (state.isEditing) "Medicamento actualizado correctamente"
             else "Medicamento agregado correctamente"
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            AppAlerts.success(message)
             onSaved()
         }
     }

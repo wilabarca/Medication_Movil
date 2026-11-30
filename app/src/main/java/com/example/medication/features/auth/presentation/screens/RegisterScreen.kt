@@ -1,6 +1,6 @@
 package com.example.medication.features.auth.presentation.screens
 
-import android.widget.Toast
+import com.example.medication.core.ui.AppAlerts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +47,7 @@ fun RegisterScreen(
 
     LaunchedEffect(state.isSuccess) {
         if (state.isSuccess) {
-            Toast.makeText(context, "Cuenta creada correctamente. ¡Bienvenido!", Toast.LENGTH_LONG).show()
+            AppAlerts.success("Cuenta creada correctamente. ¡Bienvenido!")
             onRegisterSuccess()
         }
     }

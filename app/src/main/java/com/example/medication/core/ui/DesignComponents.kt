@@ -3,7 +3,9 @@ package com.example.medication.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -121,14 +124,32 @@ fun PasswordIconField(
 /** Pie de pantalla: "Tus datos de salud permanecen protegidos." */
 @Composable
 fun PrivacyFooter(modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = SuccessText, modifier = Modifier.size(18.dp))
-        Box(Modifier.width(8.dp))
-        Text("Tus datos de salud permanecen protegidos.", color = InkMuted, fontSize = 13.sp)
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = SuccessText, modifier = Modifier.size(18.dp))
+            Box(Modifier.width(8.dp))
+            Text("Tus datos de salud permanecen protegidos.", color = InkMuted, fontSize = 13.sp)
+        }
+        Box(Modifier.height(10.dp))
+        // Aviso legal/médico de la propuesta del proyecto
+        Surface(shape = RoundedCornerShape(12.dp), color = InkMuted.copy(alpha = 0.08f)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = InkMuted, modifier = Modifier.size(16.dp))
+                Box(Modifier.width(8.dp))
+                Text(
+                    "Medication es una herramienta de organización y no sustituye el criterio médico profesional.",
+                    color = InkMuted,
+                    fontSize = 12.sp
+                )
+            }
+        }
     }
 }
 
