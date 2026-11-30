@@ -1,7 +1,21 @@
 package com.example.medication.features.patientprofiles.presentation.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
+import com.example.medication.core.theme.AvatarBg
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,6 +99,10 @@ fun PatientDetailScreen(
             viewModel.onMessageShown()
         }
     }
+    // Los errores también salen como aviso breve (además del banner rojo)
+    LaunchedEffect(state.error) {
+        state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+    }
     // Al eliminar se regresa a la lista (que se actualiza sola)
     LaunchedEffect(state.deleted) { if (state.deleted) onPatientDeleted() }
 
@@ -103,25 +121,57 @@ fun PatientDetailScreen(
             Text("Cuidador", color = SuccessText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Spacer(Modifier.height(12.dp))
-        ScreenTitle(
-            title = patient?.name ?: "Paciente",
-            subtitle = "Gestiona su tratamiento y su dispositivo."
-        )
+        Spacer(Modifier.height(8.dp))
 
-        // ---------- Dispositivo ----------
-        Spacer(Modifier.height(20.dp))
         if (patient != null) {
-            DeviceCard(
+            // ---------- Resumen del paciente: avatar, datos y estado ----------
+            PatientSummaryCard(
+                name = patient.name,
+                detail = listOfNotNull(
+                    patient.age?.let { "$it años" },
+                    patient.gender?.takeIf { it.isNotBlank() }
+                ).joinToString(" · "),
                 isLinked = patient.isLinked,
                 firstName = firstName,
                 onViewQr = { onViewQr(viewModel.patientId) }
+            )
+        } else {
+            ScreenTitle(title = "Paciente", subtitle = "Gestiona su tratamiento y su dispositivo.")
+        }
+
+        // ---------- Alertas según el estado ----------
+        if (patient != null && !patient.isLinked) {
+            Spacer(Modifier.height(12.dp))
+            AlertBanner(
+                "Aún no vinculado",
+                "Genera el QR y escanéalo en el teléfono de $firstName para que reciba sus alarmas."
+            )
+        }
+        if (patient != null && state.medications.isEmpty() && !state.isLoading) {
+            Spacer(Modifier.height(12.dp))
+            AlertBanner(
+                "Sin medicamentos",
+                "Agrega al menos un medicamento para que se programen las alarmas."
             )
         }
 
         // ---------- Medicamentos ----------
         Spacer(Modifier.height(24.dp))
-        SectionHeader("Medicamentos")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SectionHeader("Medicamentos")
+            if (state.medications.isNotEmpty()) {
+                Text(
+                    "${state.medications.size} en total",
+                    color = Navy,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         when {
@@ -143,31 +193,49 @@ fun PatientDetailScreen(
         }
 
         ErrorMessage(state.error)
+        if (state.error != null) {
+            TextButton(onClick = viewModel::refresh) {
+                Text("Reintentar", color = Navy, fontWeight = FontWeight.SemiBold)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         PrimaryButton(
             text = "+  Agregar medicamento",
             onClick = { onAddMedication(viewModel.patientId) }
         )
-        Spacer(Modifier.height(8.dp))
 
-        // ---------- Datos del paciente ----------
+        // ---------- Acciones del paciente: editar y eliminar lado a lado ----------
         if (patient != null) {
-            Spacer(Modifier.height(16.dp))
-            SecondaryButton(
-                text = "Editar paciente",
-                onClick = {
-                    viewModel.onEditDialogOpened()
-                    showEdit = true
-                },
-                enabled = !state.isWorking
-            )
-            Spacer(Modifier.height(4.dp))
-            TextButton(
-                onClick = { showDelete = true },
-                enabled = !state.isWorking,
-                modifier = Modifier.fillMaxWidth()
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Eliminar paciente", color = ErrorRed, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                OutlinedButton(
+                    onClick = {
+                        viewModel.onEditDialogOpened()
+                        showEdit = true
+                    },
+                    enabled = !state.isWorking,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, CardBorder)
+                ) {
+                    Icon(Icons.Outlined.Edit, null, tint = Navy, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Editar", color = Navy, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = { showDelete = true },
+                    enabled = !state.isWorking,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.4f))
+                ) {
+                    Icon(Icons.Outlined.Delete, null, tint = ErrorRed, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Eliminar", color = ErrorRed, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -269,85 +337,150 @@ private fun EditPatientDialog(
     )
 }
 
-/** Tarjeta verde "Dispositivo vinculado" (o neutra si aún no escanea el QR). */
+/** Tarjeta principal: avatar con inicial, nombre, edad/sexo, estado del dispositivo y botón de QR. */
 @Composable
-private fun DeviceCard(isLinked: Boolean, firstName: String, onViewQr: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = if (isLinked) SuccessBg else Color.White,
-        border = BorderStroke(1.dp, if (isLinked) SuccessText.copy(alpha = 0.25f) else CardBorder)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = if (isLinked) "Dispositivo vinculado" else "Dispositivo sin vincular",
-                color = if (isLinked) SuccessText else InkDark,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(4.dp))
+private fun PatientSummaryCard(
+    name: String,
+    detail: String,
+    isLinked: Boolean,
+    firstName: String,
+    onViewQr: () -> Unit
+) {
+    AppCard {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(52.dp).clip(CircleShape).background(AvatarBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        name.trim().firstOrNull()?.uppercase() ?: "?",
+                        color = Navy,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(name, color = InkDark, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    if (detail.isNotEmpty()) Text(detail, color = InkMuted, fontSize = 14.sp)
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            // Chip de estado (verde si ya está vinculado)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isLinked) SuccessBg else ErrorRed.copy(alpha = 0.08f)
+            ) {
+                Text(
+                    text = if (isLinked) "●  Dispositivo vinculado" else "●  Sin vincular",
+                    color = if (isLinked) SuccessText else ErrorRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                )
+            }
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = if (isLinked) {
-                    if (firstName.isNotEmpty()) "$firstName puede consultar sus medicamentos."
-                    else "Puede consultar sus medicamentos."
-                } else {
-                    "Genera el QR para vincular su teléfono."
-                },
+                    if (firstName.isNotEmpty()) "$firstName puede consultar sus medicamentos." else "Puede consultar sus medicamentos."
+                } else "Genera el QR para vincular su teléfono.",
                 color = InkMuted,
-                fontSize = 14.sp
+                fontSize = 13.sp
             )
-            Spacer(Modifier.height(12.dp))
-            SecondaryButton(
-                text = if (isLinked) "Ver QR y código" else "Generar QR y código",
-                onClick = onViewQr
-            )
+
+            Spacer(Modifier.height(14.dp))
+            if (isLinked) {
+                OutlinedButton(
+                    onClick = onViewQr,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, CardBorder)
+                ) {
+                    Icon(Icons.Outlined.QrCode2, null, tint = Navy, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Ver QR y código", color = Navy, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                PrimaryButton(text = "Generar QR y código", onClick = onViewQr)
+            }
         }
     }
 }
 
-/** Tarjeta compacta del diseño: nombre con flecha, dosis y horarios en 12 h. */
+/** Aviso ámbar/rojo informativo dentro de la pantalla. */
+@Composable
+private fun AlertBanner(title: String, text: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = ErrorRed.copy(alpha = 0.07f),
+        border = BorderStroke(1.dp, ErrorRed.copy(alpha = 0.3f))
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.Warning, null, tint = ErrorRed, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(title, color = ErrorRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(text, color = InkDark, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+/** Tarjeta de medicamento: nombre, dosis y horarios como chips (uno por hora) agrupados por días. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PatientMedicationItem(medication: Medication, onClick: () -> Unit) {
     AppCard(onClick = onClick) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = medication.name,
-                    color = InkDark,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(medication.name, color = InkDark, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(medication.dosage, color = InkMuted, fontSize = 14.sp)
+                }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = "Editar ${medication.name}",
                     tint = Navy,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
-            Spacer(Modifier.height(2.dp))
-            Text(medication.dosage, color = InkMuted, fontSize = 14.sp)
 
-            val summary = scheduleSummary(medication)
-            if (summary.isNotEmpty()) {
+            val groups = medication.schedules
+                .filter { it.enabled }
+                .sortedBy { it.time }
+                .groupBy { it.daysOfWeek.sorted() }
+            if (groups.isEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text(summary, color = Navy, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("Sin horarios activos", color = ErrorRed, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            groups.forEach { (days, schedules) ->
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.AccessTime, null, tint = InkMuted, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(formatDays(days), color = InkMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    schedules.forEach { schedule ->
+                        Surface(shape = RoundedCornerShape(50), color = AvatarBg) {
+                            Text(
+                                formatTime12h(schedule.time),
+                                color = Navy,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
-
-/** "10:00 a. m. y 10:00 p. m. · Todos los días" (un renglón por cada grupo de días distinto). */
-private fun scheduleSummary(medication: Medication): String =
-    medication.schedules
-        .filter { it.enabled }
-        .sortedBy { it.time }
-        .groupBy { it.daysOfWeek.sorted() }
-        .entries
-        .joinToString("\n") { (days, schedules) ->
-            "${joinTimes(schedules.map { formatTime12h(it.time) })} · ${formatDays(days)}"
-        }
-
-private fun joinTimes(times: List<String>): String =
-    if (times.size <= 1) times.firstOrNull().orEmpty()
-    else times.dropLast(1).joinToString(", ") + " y " + times.last()

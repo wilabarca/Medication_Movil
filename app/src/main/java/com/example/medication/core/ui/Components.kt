@@ -35,6 +35,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -245,12 +246,32 @@ fun SecondaryButton(
 @Composable
 fun ErrorMessage(message: String?, modifier: Modifier = Modifier) {
     if (message != null) {
-        Text(
-            text = message,
-            color = MaterialTheme.colorScheme.error,
-            fontSize = 13.sp,
-            modifier = modifier.fillMaxWidth()
-        )
+        // Alerta visible: icono + fondo rojo suave (antes era solo texto pequeño)
+        Surface(
+            modifier = modifier.fillMaxWidth().padding(top = 8.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = com.example.medication.core.theme.ErrorRed.copy(alpha = 0.08f),
+            border = BorderStroke(1.dp, com.example.medication.core.theme.ErrorRed.copy(alpha = 0.35f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = "Error",
+                    tint = com.example.medication.core.theme.ErrorRed,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = message,
+                    color = com.example.medication.core.theme.ErrorRed,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
     }
 }
 

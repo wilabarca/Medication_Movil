@@ -117,16 +117,8 @@ fun LoginScreen(
                     enabled = !state.isLoading
                 )
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = {
-                        Toast.makeText(context, "Próximamente", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Text("¿Olvidaste tu contraseña?", color = Navy, fontSize = 13.sp)
-                    }
-                }
-
                 ErrorMessage(state.error)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(16.dp))
 
                 PrimaryButton(
                     text = "Iniciar sesión",
