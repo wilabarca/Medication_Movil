@@ -13,6 +13,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.medication.core.theme.AvatarBg
+import com.example.medication.core.theme.CardBorder
+import com.example.medication.core.theme.ScreenBackground
 import com.example.medication.core.theme.ErrorRed
 import com.example.medication.core.theme.InkDark
 import com.example.medication.core.theme.InkMuted
@@ -401,61 +405,122 @@ private fun NextDoseCard(dose: UpcomingDose?) {
             Spacer(Modifier.height(12.dp))
             Text(formatDays(dose.daysOfWeek), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             if (!dose.instructions.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(dose.instructions, color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Indicaciones: ${dose.instructions}", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
             }
         }
     }
 }
 
-/** Tarjeta de medicamento del paciente: ícono (o foto), dosis, horarios con reloj e indicaciones. */
+/** Cuántos horarios se muestran antes de pedir "Ver todos". */
+private const val VISIBLE_TIMES = 6
+
+/**
+ * Tarjeta de medicamento: encabezado (foto/ícono, nombre, dosis), horarios como chips agrupados
+ * por días (se ven 6 y el resto se despliega) e indicaciones en un recuadro aparte.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PatientMedicationCard(medication: Medication) {
     val photo = remember(medication.photo) {
         medication.photo?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
     }
-    val summary = scheduleSummary(medication)
+    val groups = remember(medication.schedules) {
+        medication.schedules
+            .filter { it.enabled }
+            .sortedBy { it.time }
+            .groupBy { it.daysOfWeek.sorted() }
+    }
+    var expanded by rememberSaveable(medication.id) { mutableStateOf(false) }
 
     AppCard {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            if (photo != null) {
-                Image(
-                    bitmap = photo,
-                    contentDescription = "Foto de ${medication.name}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp))
-                )
-            } else {
-                Box(
-                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(AvatarBg),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Outlined.Medication, contentDescription = null, tint = Navy, modifier = Modifier.size(28.dp))
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(medication.name, color = InkDark, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(medication.dosage, color = InkMuted, fontSize = 14.sp)
-                if (summary.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            Icons.Outlined.AccessTime,
-                            contentDescription = null,
-                            tint = Navy,
-                            modifier = Modifier.padding(top = 2.dp).size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(summary, color = Navy, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            // ---- Encabezado ----
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (photo != null) {
+                    Image(
+                        bitmap = photo,
+                        contentDescription = "Foto de ${medication.name}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(AvatarBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.Medication, contentDescription = null, tint = Navy, modifier = Modifier.size(26.dp))
                     }
                 }
-                if (!medication.instructions.isNullOrBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(medication.instructions, color = InkMuted, fontSize = 13.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(medication.name, color = InkDark, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    Text(medication.dosage, color = InkMuted, fontSize = 14.sp)
+                }
+            }
+
+            // ---- Horarios: un bloque por grupo de días ----
+            groups.entries.forEachIndexed { index, (days, schedules) ->
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = CardBorder)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.AccessTime, null, tint = InkMuted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "${formatDays(days)} · ${schedules.size} ${if (schedules.size == 1) "toma" else "tomas"}",
+                        color = InkMuted,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                val shown = if (expanded || index > 0) schedules else schedules.take(VISIBLE_TIMES)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    shown.forEach { schedule ->
+                        Surface(shape = RoundedCornerShape(50), color = AvatarBg) {
+                            Text(
+                                formatTime12h(schedule.time),
+                                color = Navy,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+                if (index == 0 && schedules.size > VISIBLE_TIMES) {
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(
+                            if (expanded) "Ver menos" else "Ver las ${schedules.size} tomas",
+                            color = Navy,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+            if (groups.isEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("Sin horarios activos", color = ErrorRed, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+
+            // ---- Indicaciones en un recuadro propio ----
+            if (!medication.instructions.isNullOrBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = ScreenBackground
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("Indicaciones", color = InkMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(medication.instructions, color = InkDark, fontSize = 14.sp)
+                    }
                 }
             }
         }
@@ -480,7 +545,7 @@ private fun CaregiverInfoCard() {
             Column {
                 Text("Tu cuidador", color = SuccessText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Él gestiona tus medicamentos y horarios.",
+                    "Gestiona tus medicamentos y horarios.",
                     color = InkMuted,
                     fontSize = 13.sp
                 )
