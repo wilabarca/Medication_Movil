@@ -2,6 +2,7 @@ package com.example.medication.features.patientprofiles.presentation.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,7 +14,9 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.ButtonDefaults
 import com.example.medication.core.theme.AvatarBg
 import androidx.compose.foundation.layout.Box
@@ -162,7 +165,7 @@ fun PatientDetailScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SectionHeader("Medicamentos")
+            SectionHeader("Medicamentos", modifier = Modifier.weight(1f))
             if (state.medications.isNotEmpty()) {
                 Text(
                     "${state.medications.size} en total",
@@ -279,7 +282,8 @@ fun PatientDetailScreen(
     }
 }
 
-/** Diálogo para editar nombre, edad y sexo (mismas reglas que al registrar). */
+/** Diálogo para editar nombre, edad y sexo: tarjeta blanca, selector de sexo y botones claros. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditPatientDialog(
     initialName: String,
@@ -293,19 +297,41 @@ private fun EditPatientDialog(
     var name by remember { mutableStateOf(initialName) }
     var age by remember { mutableStateOf(initialAge) }
     var gender by remember { mutableStateOf(initialGender) }
+    val ageValue = age.toIntOrNull()
+    val ageInvalid = age.isNotEmpty() && (ageValue == null || ageValue !in 0..120)
+    val nameInvalid = name.isBlank()
+    val canSave = !isSaving && !nameInvalid && !ageInvalid
 
-    AlertDialog(
-        onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text("Editar paciente") },
-        text = {
-            Column {
+    Dialog(onDismissRequest = { if (!isSaving) onDismiss() }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = Color.White, shadowElevation = 8.dp) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                // Encabezado con icono
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier.size(44.dp).clip(CircleShape).background(AvatarBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.Edit, null, tint = Navy, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Editar paciente", color = InkDark, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Actualiza sus datos", color = InkMuted, fontSize = 13.sp)
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
                 AppTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = "Nombre del paciente",
                     enabled = !isSaving
                 )
-                Spacer(Modifier.height(12.dp))
+                if (nameInvalid) {
+                    Text("El nombre es obligatorio", color = ErrorRed, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                }
+
+                Spacer(Modifier.height(14.dp))
                 AppTextField(
                     value = age,
                     onValueChange = { age = it.filter(Char::isDigit).take(3) },
@@ -313,28 +339,64 @@ private fun EditPatientDialog(
                     keyboardType = KeyboardType.Number,
                     enabled = !isSaving
                 )
-                Spacer(Modifier.height(12.dp))
-                AppTextField(
-                    value = gender,
-                    onValueChange = { gender = it },
-                    label = "Sexo (opcional)",
-                    enabled = !isSaving
-                )
-                if (error != null) {
-                    Spacer(Modifier.height(8.dp))
-                    ErrorMessage(error)
+                if (ageInvalid) {
+                    Text("Escribe una edad entre 0 y 120", color = ErrorRed, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                }
+
+                // Sexo: opciones tocables (tocar la elegida otra vez la quita)
+                Spacer(Modifier.height(16.dp))
+                Text("Sexo (opcional)", color = InkMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Femenino", "Masculino", "Otro").forEach { option ->
+                        val selected = gender.equals(option, ignoreCase = true)
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable { if (!isSaving) gender = if (selected) "" else option },
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) Navy else Color.White,
+                            border = BorderStroke(1.dp, if (selected) Navy else CardBorder)
+                        ) {
+                            Text(
+                                option,
+                                color = if (selected) Color.White else Navy,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                ErrorMessage(error)
+
+                Spacer(Modifier.height(24.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        enabled = !isSaving,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, CardBorder)
+                    ) { Text("Cancelar", color = Navy, fontWeight = FontWeight.SemiBold) }
+                    Button(
+                        onClick = { onSave(name, age, gender) },
+                        enabled = canSave,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Navy)
+                    ) {
+                        if (isSaving) {
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        } else {
+                            Text("Guardar", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(name, age, gender) }, enabled = !isSaving) {
-                Text(if (isSaving) "Guardando…" else "Guardar", color = Navy, fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) { Text("Cancelar", color = Navy) }
         }
-    )
+    }
 }
 
 /** Tarjeta principal: avatar con inicial, nombre, edad/sexo, estado del dispositivo y botón de QR. */
