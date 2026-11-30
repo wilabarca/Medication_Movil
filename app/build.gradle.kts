@@ -21,6 +21,17 @@ val localProperties = Properties().apply {
 }
 val apiBaseUrl: String = localProperties.getProperty("api.baseUrl", "http://52.70.162.122/")
 
+// Firma de release: los datos del keystore viven en keystore.properties (NO se sube a GitHub).
+// Plantilla: keystore.properties.example. También se aceptan variables de entorno (CI):
+// MEDICATION_STORE_FILE, MEDICATION_STORE_PASSWORD, MEDICATION_KEY_ALIAS, MEDICATION_KEY_PASSWORD.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+fun signingValue(key: String, env: String): String? =
+    keystoreProperties.getProperty(key) ?: System.getenv(env)
+val releaseStoreFile = signingValue("storeFile", "MEDICATION_STORE_FILE")
+
 android {
     namespace = "com.example.medication"
     compileSdk {
@@ -32,7 +43,7 @@ android {
         minSdk = 24
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,8 +56,23 @@ android {
             if (apiBaseUrl.startsWith("http://")) "true" else "false"
     }
 
+    // Si no hay keystore configurado, "release" se genera sin firmar (debug sigue funcionando)
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "MEDICATION_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "MEDICATION_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "MEDICATION_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseStoreFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = false
             }

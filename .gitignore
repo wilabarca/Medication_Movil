@@ -16,3 +16,16 @@ local.properties
 
 # Configuración de Firebase (se descarga de la consola de Firebase)
 app/google-services.json
+
+# ---- Firma y secretos: NUNCA subir a GitHub ----
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*-firebase-adminsdk-*.json
+service-account*.json
+.env
+.env.*
+# APK/AAB generados
+*.apk
+*.aab
