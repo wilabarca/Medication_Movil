@@ -29,3 +29,6 @@ service-account*.json
 # APK/AAB generados
 *.apk
 *.aab
+
+# Archivos del IDE (locales de cada quien)
+/.idea/
