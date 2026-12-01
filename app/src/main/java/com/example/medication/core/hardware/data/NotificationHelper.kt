@@ -121,7 +121,7 @@ class NotificationHelper @Inject constructor(
         // INSISTENT: el sonido se repite hasta que el paciente la atienda (como una alarma de verdad)
         notification.flags = notification.flags or Notification.FLAG_INSISTENT
         NotificationManagerCompat.from(context).notify(notificationId, notification)
-        Log.d(TAG, "Recordatorio mostrado (horario $notificationId): $title - $text")
+        Log.d(TAG, "Recordatorio mostrado (horario $notificationId)") // sin nombre del medicamento: dato de salud
     }
 
     private fun ensureChannel() {
