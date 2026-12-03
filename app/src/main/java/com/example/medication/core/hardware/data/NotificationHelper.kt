@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.medication.MainActivity
+import com.example.medication.core.hardware.presentation.AlarmActivity
 import com.example.medication.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -97,6 +98,14 @@ class NotificationHelper @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        // Pantalla completa: con el teléfono bloqueado o en uso se abre la pantalla de la alarma
+        val fullScreen = PendingIntent.getActivity(
+            context,
+            notificationId,
+            AlarmActivity.intent(context, notificationId, title, text, details),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
@@ -106,7 +115,8 @@ class NotificationHelper @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setContentIntent(openApp)
+            .setContentIntent(fullScreen)
+            .setFullScreenIntent(fullScreen, true)
             .setOnlyAlertOnce(false)
             .setTimeoutAfter(ALARM_TIMEOUT_MS) // se quita sola si nadie la atiende
             // Android 7-8: el sonido y la vibración se definen aquí (en 8+ manda el canal)

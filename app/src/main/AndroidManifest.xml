@@ -11,6 +11,9 @@
     <!-- Alarmas exactas (Android 12+). Sin este permiso declarado el recordatorio puede no sonar a la hora -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Abrir la pantalla de la alarma a pantalla completa cuando es hora del medicamento -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <!-- Reprogramar las alarmas al reiniciar el teléfono -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -54,6 +57,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Pantalla completa de la alarma (se muestra incluso con el teléfono bloqueado) -->
+        <activity
+            android:name=".core.hardware.presentation.AlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.Medication" />
 
         <!-- Archivo temporal donde la cámara guarda la foto -->
         <provider
