@@ -95,21 +95,7 @@ El `.gitignore` excluye `keystore.properties`, `*.jks`, `google-services.json`, 
 - `Abarca`: rama de trabajo de desarrollo; los cambios se integran a `main`.
 - Commits descriptivos por cambio; versión publicada mediante etiqueta `v1.0.0` (release con APK firmado).
 
-## Pruebas manuales (resumen)
 
-| ID | Caso | Estado |
-|---|---|---|
-| P-01 | Instalación limpia del APK firmado | Ejecutada |
-| P-02 | Alarma y notificación a la hora indicada | Ejecutada |
-| P-03 | Alertas ante datos inválidos / errores | Ejecutada |
-| P-04 | Funcionamiento sin internet | Pendiente de documentar |
-| P-05 | Persistencia tras cerrar y reabrir | Pendiente de documentar |
-
-Las evidencias (capturas) se adjuntan en el manual técnico y el informe técnico.
-
-## Capturas
-
-_Se agregarán en `docs/capturas/` (vistas de paciente y cuidador)._
 
 ## Licencia
 
